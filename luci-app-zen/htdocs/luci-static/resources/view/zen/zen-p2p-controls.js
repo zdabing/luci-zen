@@ -8,8 +8,32 @@ const getDomains=rpc.declare({object:'zen.traffic',method:'getP2pDomains',reject
 const setDomains=rpc.declare({object:'zen.traffic',method:'setP2pDomains',params:['json'],reject:true});
 const access=rpc.declare({object:'session',method:'access',params:['scope','object','function'],reject:true});
 const accessCache=new Map();
+const policyCache=new Map();
+const policyInflight=new Map();
+const PREFETCH_TTL=15000;
+let domainsCache=null;
+const canWrite=method=>{
+ let pending=accessCache.get(method);
+ if(!pending){
+  pending=access('ubus','zen.traffic',method)
+   .then(result=>result===true||result?.access===true)
+   .catch(()=>{accessCache.delete(method);return false;});
+  accessCache.set(method,pending);
+ }
+ return pending;
+};
 const unwrap=raw=>raw&&typeof raw.json==='string'?JSON.parse(raw.json):raw;
 const checked=raw=>{const v=unwrap(raw);if(!v||v.ok!==true)throw Error(v?.error||'failed');return v;};
+function fetchPolicy(mac,force=false){
+ const key=String(mac||'').toLowerCase();
+ if(!force&&policyInflight.has(key))return policyInflight.get(key);
+ const req=get(mac).then(checked).then(value=>{
+  if(key)policyCache.set(key,{value,ts:Date.now()});
+  return value;
+ }).finally(()=>{policyInflight.delete(key);});
+ if(key)policyInflight.set(key,req);
+ return req;
+}
 const modes = { off: _('Off'), observe: _('Observe only'), enforce: _('Block conflicting peers') };
 const errors={
  p2p_offload_or_interface_unavailable:_('Disable flow offloading and check the traffic interfaces before enabling P2P control.'),
@@ -38,20 +62,74 @@ function drawMetric(field, value) {
 }
 
 return baseclass.extend({
+ prefetch(mac) {
+  const key = String(mac || '').toLowerCase();
+  if (!key) return;
+  const cached = policyCache.get(key);
+  if (!cached || Date.now() - cached.ts >= PREFETCH_TTL) {
+   fetchPolicy(mac, false).catch(() => {});
+  }
+  canWrite('setP2pPolicy').catch(() => {});
+ },
  mount(host, mac) {
+  const key = String(mac || '').toLowerCase();
   const root = E('section', { class: 'zen-p2p-controls' });
   const modeStatus = E('span', { class: 'zen-p2p-mode' }, '—');
-  const heading = E('div', { class: 'rf-detail-section-head' }, [E('h3', {}, _('P2P control')), modeStatus]);
+  const shieldSvg = (() => {
+   const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '16'); s.setAttribute('height', '16');
+   s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+   s.setAttribute('stroke-width', '1.9'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+   s.setAttribute('aria-hidden', 'true');
+   for (const d of ['M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6l-7-3Z', 'm9.5 12 1.8 1.8 3.4-3.6']) {
+    const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p);
+   }
+   return s;
+  })();
+  const heading = E('div', { class: 'rf-detail-section-head zen-p2p-head' }, [
+   E('div', { class: 'zen-p2p-title-wrap' }, [
+    E('span', { class: 'zen-p2p-icon', 'aria-hidden': 'true' }, shieldSvg),
+    E('h3', {}, _('P2P control'))
+   ]),
+   modeStatus
+  ]);
   const droppedLabel = E('dt', {}, _('Blocked today')), dropped = E('dd', {}, '—');
   const conflictsLabel = E('dt', {}, _('Conflicts today')), conflicts = E('dd', {}, '—');
-  const stats = E('dl', { class: 'zen-p2p-stats' }, [
+  const passedLabel = E('dt', {}, '已放行'), passed = E('dd', {}, '—');
+  const stats = E('dl', { class: 'zen-p2p-stats zen-p2p-stats-3' }, [
+   E('div', { class: 'zen-p2p-conflict-stat' }, [conflictsLabel, conflicts]),
    E('div', { class: 'zen-p2p-blocked-stat' }, [droppedLabel, dropped]),
-   E('div', { class: 'zen-p2p-conflict-stat' }, [conflictsLabel, conflicts])
+   E('div', { class: 'zen-p2p-passed-stat' }, [passedLabel, passed])
   ]);
 
-  const mode = E('select', { 'aria-label': _('P2P control mode') }, Object.entries(modes).map(([value, label]) => E('option', { value }, label)));
+  let writable = false, domainsWritable = false, busy = false, dirty = false, domainsLoaded = false, policy = null;
+  const mode = E('select', { 'aria-label': _('P2P control mode'), hidden: true }, Object.entries(modes).map(([value, label]) => E('option', { value }, label)));
+  const segBar = E('div', { class: 'zen-p2p-seg-bar', role: 'group', 'aria-label': _('P2P control mode') });
+  const segButtons = new Map();
+  for (const [value, label] of Object.entries(modes)) {
+   const segBtn = E('button', { type: 'button', 'aria-pressed': 'false' }, label);
+   segBtn.dataset.modeValue = value;
+   segBtn.addEventListener('click', () => {
+    if (mode.disabled || mode.value === value) return;
+    dirty = true;
+    mode.value = value;
+    mode.dispatchEvent(new Event('change', { bubbles: true }));
+   });
+   segButtons.set(value, segBtn);
+   segBar.append(segBtn);
+  }
+  const syncSegButtons = () => {
+   const ready = !!policy;
+   segBar.classList.toggle('is-loading', !ready);
+   for (const [val, btn] of segButtons) {
+    btn.setAttribute('aria-pressed', String(ready && mode.value === val));
+    btn.disabled = !!mode.disabled;
+   }
+  };
   const idle = E('input', { type: 'number', min: 30, max: 600, step: 1, value: 120, 'aria-label': _('Idle timeout · seconds') });
   const bypass = E('textarea', { rows: 2, maxlength: 512, 'aria-label': _('Remote IP / CIDR exceptions') });
+  idle.addEventListener('input', () => { dirty = true; });
+  bypass.addEventListener('input', () => { dirty = true; });
   const status = E('p', { role: 'status', class: 'rf-detail-message' });
   const risk = E('p', { class: 'zen-p2p-hint', hidden: true }, _('Blocking can affect games, calls and mesh VPNs.'));
   const save = E('button', { type: 'submit', class: 'rf-detail-save' }, _('Save'));
@@ -79,29 +157,17 @@ return baseclass.extend({
      E('small', { class: 'zen-p2p-hint' }, _('One IP or prefix per line, up to eight.'))])
    ]), diagnostics, domainSection
   ]);
-  const form = E('form', { class: 'rf-detail-editor zen-p2p-editor', novalidate: true }, [
-   E('div', { class: 'rf-detail-fields' }, E('label', {}, [E('span', {}, _('P2P control mode')), mode])),
-   risk, advanced, E('div', { class: 'rf-detail-form-actions' }, [refresh, save]), status
+  const form = E('form', { class: 'rf-detail-editor zen-p2p-editor zen-p2p-inline-form', novalidate: true }, [
+   segBar, mode, risk, stats, advanced, E('div', { class: 'rf-detail-form-actions' }, [refresh, save]), status
   ]);
-  root.append(heading, stats, E('details', { class: 'zen-p2p-settings' }, [E('summary', {}, _('P2P settings')), form]));
-  picker.enhance(mode);
+  root.append(heading, form);
   host.append(root);
 
-  let writable = false, domainsWritable = false, busy = false, policy = null;
-  const canWrite = method => {
-   let pending = accessCache.get(method);
-   if (!pending) {
-    pending = access('ubus', 'zen.traffic', method)
-     .then(result => result === true || result?.access === true)
-     .catch(() => { accessCache.delete(method); return false; });
-    accessCache.set(method, pending);
-   }
-   return pending;
-  };
   function lock() {
    save.disabled = busy || !writable || !policy;
    refresh.disabled = busy;
    for (const field of [mode, idle, bypass]) field.disabled = save.disabled;
+   syncSegButtons();
    domainSave.disabled = domainArea.disabled = busy || !domainsWritable;
   }
   function drawStats(value) {
@@ -111,50 +177,83 @@ return baseclass.extend({
    conflictsLabel.textContent = historical ? _('Conflicts today') : _('Conflicts this run');
    drawMetric(dropped, counts?.dropped);
    drawMetric(conflicts, counts?.conflicts);
+   drawMetric(passed, counts?.bypassed);
    for (const [key, field] of diagnosticValues) field.textContent = packetCount(counts?.[key]);
   }
   function syncRisk() {
-   risk.hidden = mode.value !== 'enforce' || policy?.mode === 'enforce';
+   syncSegButtons();
+   risk.hidden = !policy || mode.value !== 'enforce' || policy?.mode === 'enforce';
   }
-  function applyPolicy(value) {
+  function applyPolicy(value, inherited = false) {
    policy = value;
-   modeStatus.textContent = modes[value.mode] || '—';
+   modeStatus.textContent = (modes[value.mode] || '—') + (inherited ? ' · 跟随全局' : '');
    mode.value = value.mode;
    idle.value = value.idle_seconds;
    bypass.value = value.bypass.join('\n');
    syncRisk();
   }
+  function renderDomains(value, saved = false) {
+   domainArea.value = value.domains.join('\n');
+   if (value.error) domainStatus.textContent = errors[value.error] || _('Domain refresh failed. The previous exceptions are kept.');
+   else if (saved) domainStatus.textContent = _('Domain whitelist saved.');
+   else domainStatus.textContent = value.domains.length ?
+    _('Whitelist: %s domains · %s resolved addresses').format(value.domains.length, Number(value.resolved_count) || 0) : '';
+  }
   async function loadDomains(saved = false) {
+   if (domainsCache && !saved) renderDomains(domainsCache, false);
    try {
     const [value, permission] = await Promise.all([getDomains().then(checked), canWrite('setP2pDomains')]);
     if (!root.isConnected) return;
+    domainsLoaded = true;
+    domainsCache = value;
     domainsWritable = permission;
-    domainArea.value = value.domains.join('\n');
-    if (value.error) domainStatus.textContent = errors[value.error] || _('Domain refresh failed. The previous exceptions are kept.');
-    else if (saved) domainStatus.textContent = _('Domain whitelist saved.');
-    else domainStatus.textContent = value.domains.length ?
-     _('Whitelist: %s domains · %s resolved addresses').format(value.domains.length, Number(value.resolved_count) || 0) : '';
+    renderDomains(value, saved);
    } catch (error) {
     domainsWritable = false;
     domainStatus.textContent = errors[error?.message] || _('Domain whitelist could not be loaded.');
    } finally { lock(); }
   }
-  async function load() {
+  function ensureDomains() {
+   if (domainsLoaded) return;
+   loadDomains();
+  }
+  advanced.addEventListener('toggle', () => { if (advanced.open) ensureDomains(); });
+  domainSection.addEventListener('toggle', () => { if (domainSection.open) ensureDomains(); });
+  async function load(opts = {}) {
+   const force = !!opts.force, silent = !!opts.silent;
    if (busy) return;
-   busy = true; lock();
-   try {
-    const [value, permission] = await Promise.all([get(mac).then(checked), canWrite('setP2pPolicy')]);
+   if (!silent) { busy = true; lock(); }
+   let lastPolicy = null;
+   const permReq = canWrite('setP2pPolicy').then(permission => {
     if (!root.isConnected) return;
     writable = permission;
-    applyPolicy(value.policy);
+    if (!writable) status.textContent = _('Device management permission is required.');
+    else if (lastPolicy?.enforceable === false) status.textContent = _('Offloading or unavailable interfaces can bypass P2P control.');
+    else if (status.textContent === _('Device management permission is required.')) status.textContent = '';
+    lock();
+   });
+   try {
+    const value = await fetchPolicy(mac, force);
+    if (!root.isConnected) return;
+    lastPolicy = value;
+    if (!silent || !dirty || force) {
+     applyPolicy(value.policy, value.inherited === true);
+     dirty = false;
+    }
     drawStats(value);
-    status.textContent = !writable ? _('Device management permission is required.') :
-     value.enforceable === false ? _('Offloading or unavailable interfaces can bypass P2P control.') : '';
+    if (writable) {
+     status.textContent = value.enforceable === false ? _('Offloading or unavailable interfaces can bypass P2P control.') : '';
+    }
    } catch {
-    policy = null;
-    modeStatus.textContent = _('Unavailable');
-    status.textContent = _('Unable to load P2P settings.');
-   } finally { busy = false; lock(); }
+    if (!policy) {
+     modeStatus.textContent = _('Unavailable');
+     status.textContent = _('Unable to load P2P settings.');
+    }
+   } finally {
+    if (!silent) busy = false;
+    lock();
+    permReq.catch(() => {});
+   }
   }
   async function savePolicy(event) {
    event.preventDefault();
@@ -168,7 +267,12 @@ return baseclass.extend({
    busy = true; lock(); status.textContent = '';
    try {
     const saved = checked(await set(JSON.stringify({ mac, policy: { mode: mode.value, idle_seconds: seconds, bypass: rules } })));
-    applyPolicy(saved.policy);
+    dirty = false;
+    if (key) {
+     const prev = policyCache.get(key)?.value || {};
+     policyCache.set(key, { value: { ...prev, ...saved, policy: saved.policy, inherited: false }, ts: Date.now() });
+    }
+    applyPolicy(saved.policy, false);
     status.textContent = _('P2P settings saved.');
    } catch (error) {
     status.textContent = errors[error?.message] || _('Unable to save P2P settings.');
@@ -187,9 +291,17 @@ return baseclass.extend({
    } finally { busy = false; lock(); }
   });
   mode.addEventListener('change', syncRisk);
-  refresh.addEventListener('click', load);
+  refresh.addEventListener('click', () => load({ force: true }));
   form.addEventListener('submit', savePolicy);
-  load(); loadDomains();
+  const cached = key ? policyCache.get(key) : null;
+  if (cached) {
+   applyPolicy(cached.value.policy, cached.value.inherited === true);
+   drawStats(cached.value);
+  } else {
+   modeStatus.textContent = '加载中…';
+   syncSegButtons();
+  }
+  load({ silent: !!cached });
   return root;
  }
 });

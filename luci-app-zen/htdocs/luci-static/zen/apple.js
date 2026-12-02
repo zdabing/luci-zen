@@ -39,16 +39,6 @@
   add(doc,doc.querySelector('.zen-dash-devices h3'),'devices','purple','apple-section-icon');
   for(const [idx,h2] of [...doc.querySelectorAll('.rf-share-bounded .zu-usage h2')].entries())add(doc,h2,idx?'shield':'chart',idx?'purple':'green','apple-section-icon');
   for(const [i,link] of [...doc.querySelectorAll('.zc-app-nav a')].entries())add(doc,link,['wave','chart','settings'][i],['blue','purple','teal'][i],'apple-nav-icon');
-  const head=doc.querySelector('.rf-router-head');
-  if(doc.documentElement.dataset.skin==='apple'&&head&&!head.querySelector('.apple-primary-button')){
-   const actions=doc.createElement('div');actions.className='apple-head-actions';
-   const state=head.querySelector('.rf-wan-pill');if(state)actions.append(state);
-   const button=doc.createElement('a');button.className='apple-primary-button';
-   const target=doc.defaultView.L?.url ? new URL(doc.defaultView.L.url('admin','zen','analysis'),doc.defaultView.location.origin) : new URL(doc.defaultView.location.href);
-   if(!doc.defaultView.L?.url)target.searchParams.set('page','history');button.href=target.href;
-   button.append(doc.createTextNode(typeof window._==='function'?_('View traffic'):'查看流量'),icon(doc,'arrow','blue','apple-action-arrow'));
-   actions.append(button);head.append(actions);
-  }
  }
  let queued=false;
  function hasIconSkin(){const s=document.documentElement.dataset.skin;return s==='apple'||s==='meridian';}

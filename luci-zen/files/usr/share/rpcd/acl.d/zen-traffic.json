@@ -18,6 +18,7 @@
 					"getDpiDiagnostics",
 					"getDpiRules",
 					"getUnmatchedDomains",
+					"getTopDomains",
 					"getAppRealtime"
 				]
 			}
@@ -46,7 +47,10 @@
 		"read": {
 			"ubus": {
 				"zen.traffic": [
-					"getDevicePolicy"
+					"getDevicePolicy",
+					"getP2pPolicy",
+					"getP2pGlobal",
+					"getP2pDomains"
 				],
 				"zen.device": [
 					"getBinding"
@@ -57,7 +61,10 @@
 			"ubus": {
 				"zen.traffic": [
 					"setHostname",
-					"setDevicePolicy"
+					"setDevicePolicy",
+					"setP2pPolicy",
+					"setP2pGlobal",
+					"setP2pDomains"
 				],
 				"zen.device": [
 					"setBinding"

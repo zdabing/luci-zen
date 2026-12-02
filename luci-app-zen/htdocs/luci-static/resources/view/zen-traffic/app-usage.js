@@ -27,9 +27,30 @@ function domainAvatarTone(name) {
 	return AVATAR_TONES[h % AVATAR_TONES.length];
 }
 function domainInitial(name) {
-	const clean = String(name || '').trim();
+	const clean = String(name || '').trim().toLowerCase();
+	if (/^icloud\./.test(clean)) return 'iC';
+	if (/^github\./.test(clean)) return 'GH';
+	if (/^qq\./.test(clean)) return 'QQ';
 	const m = clean.match(/[a-z0-9]/i);
 	return m ? m[0].toUpperCase() : '?';
+}
+function domainChevSvg() {
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(ns, 'svg');
+	svg.setAttribute('viewBox', '0 0 16 16');
+	svg.setAttribute('width', '15');
+	svg.setAttribute('height', '15');
+	svg.setAttribute('fill', 'none');
+	svg.setAttribute('stroke', 'currentColor');
+	svg.setAttribute('stroke-width', '1.8');
+	svg.setAttribute('stroke-linecap', 'round');
+	svg.setAttribute('stroke-linejoin', 'round');
+	svg.setAttribute('class', 'zen-domain-chev');
+	svg.setAttribute('aria-hidden', 'true');
+	const p = document.createElementNS(ns, 'path');
+	p.setAttribute('d', 'M4 6l4 4 4-4');
+	svg.appendChild(p);
+	return svg;
 }
 const names = {
 	37: 'BT 下载 (BitTorrent)', 48: 'QQ', 49: '抖音 / TikTok', 54: '爱奇艺', 120: 'X / Twitter',
@@ -94,6 +115,7 @@ return baseclass.extend({
 		this.hasRates=!!status?.app_realtime;this.hasUnmatched=!!status?.dpi_custom_rules;
 		this.hasTopDomains=!!status?.top_domains;
 		this.mode='all';this.expandedKey=null;this.rates=new Map();this.mac='';
+		this.appQuery='';this.onData=null;
 		this.showAll=false;this.expandedSections=new Set();
 		this.unmatchedReq=0;
 		this.unmatchedState={loading:false,saving:false,data:null,error:'',statusMsg:'',selected:new Set(),scopeMode:new Map(),targetApp:''};
@@ -102,9 +124,48 @@ return baseclass.extend({
 		this.request = 0;
 		this.today = status?.timeline_today || '';
 		this.onUnpin = null;
-		this.title = E('h4', {}, _('Application usage'));
+		this.title = E('h4', { class: 'zen-sr-title' }, '应用与域名识别');
+		this.topSwitch = E('div', { class: 'zen-app-top-switch', role: 'group', 'aria-label': '视图切换' });
+		const mkTopTab = (label, modeKey, onEnter) => {
+			const btn = E('button', {
+				type: 'button', 'aria-pressed': String(modeKey === 'all'),
+				click: () => {
+					if ((modeKey === 'all' && this.mode !== 'domains' && this.mode !== 'unmatched') || this.mode === modeKey) return;
+					this.mode = modeKey;
+					this.draw(this.data || { available: false });
+					onEnter?.();
+				}
+			}, label);
+			return btn;
+		};
+		this.appTabBtn = mkTopTab('应用排行', 'all');
+		this.domainTabBtn = mkTopTab('高频域名 eTLD+1', 'domains', () => this.loadDomains());
+		this.unmatchedTabBtn = mkTopTab('未识别归属', 'unmatched', () => this.loadUnmatched());
+		if (!this.hasTopDomains && !this.hasUnmatched) this.domainTabBtn.hidden = true;
+		if (!this.hasUnmatched) this.unmatchedTabBtn.hidden = true;
+		this.topSwitch.append(this.appTabBtn, this.domainTabBtn, this.unmatchedTabBtn);
+		this.topSwitch.hidden = !(this.hasTopDomains || this.hasUnmatched);
+
+		this.covLabel = E('span', {}, '已识别 —');
+		this.covBarFill = E('i', { style: 'width:0%' });
+		this.covPill = E('div', { class: 'zen-app-cov-inline', hidden: true }, [
+			this.covLabel,
+			E('div', { class: 'zen-app-cov-track', 'aria-hidden': 'true' }, this.covBarFill)
+		]);
+		this.appSearch = E('input', {
+			type: 'search', class: 'zen-app-search', value: '', placeholder: '搜索应用或服务…',
+			'aria-label': '搜索应用或服务',
+			input: ev => {
+				this.appQuery = ev.target.value;
+				if (this.mode !== 'domains' && this.mode !== 'unmatched') this.draw(this.data || { available: false });
+			}
+		});
 		this.unpinBtn = E('button', { type: 'button', class: 'za-text-button zen-app-unpin', hidden: true, click: () => this.onUnpin?.() }, '返回全天汇总 ×');
-		this.head = E('div', { class: 'zen-app-head' }, [this.title, this.unpinBtn]);
+		this.headRight = E('div', { class: 'zen-app-head-controls' }, [this.covPill, this.appSearch, this.unpinBtn]);
+		this.head = E('div', { class: 'zen-app-head' }, [
+			E('div', { class: 'zen-app-head-left' }, [this.title, this.topSwitch]),
+			this.headRight
+		]);
 		this.notice = E('p', { class: 'zen-app-muted', role: 'status' });
 		this.body = E('div', { class: 'zen-app-usage-body' });
 		this.container = E('div', { class: 'zen-app-usage' }, [this.head, this.notice, this.body]);
@@ -157,9 +218,15 @@ return baseclass.extend({
 		this.expandedKey=null;this.expandedSections=new Set();this.rates=new Map();this.onUnpin=onUnpin||null;
 		if (this.unpinBtn) this.unpinBtn.hidden = !this.onUnpin;
 		this.container.hidden = false;
-		this.title.textContent = _('Application usage') + (row?.label ? ' · ' + row.label : '');
-		if (!this.supported) { this.notice.textContent = _('Update the traffic service to enable application usage.'); return; }
+		this.title.textContent = '应用与域名识别';
+		if (this.covPill) this.covPill.hidden = true;
+		if (!this.supported) {
+			this.onData?.({ available: false });
+			this.notice.textContent = _('Update the traffic service to enable application usage.');
+			return;
+		}
 		if (mac == null || !row?.available || row.future) {
+			this.onData?.({ available: false });
 			if (this.mode === 'domains' && (this.hasTopDomains || this.hasUnmatched)) {
 				this.draw({ available: false });
 				this.loadDomains();
@@ -212,14 +279,24 @@ return baseclass.extend({
 	},
 
 	_filterModes() {
-		const modes = [['all', _('All applications')]];
-		if (this.hasTopDomains || this.hasUnmatched) modes.push(['domains', '域名排行']);
-		modes.push(['video', _('Video ranking')], ['download', '网盘与下载'], ['social', '社交与购物'], ['game', '游戏与服务']);
-		if (this.hasUnmatched) modes.push(['unmatched', '未识别域名']);
-		return modes;
+		return [['all', '全部'], ['video', '视频流媒体'], ['download', '网盘与下载'], ['social', '社交与购物'], ['game', '游戏与服务']];
+	},
+
+	_syncTopSwitch() {
+		if (!this.topSwitch) return;
+		this.topSwitch.hidden = !(this.hasTopDomains || this.hasUnmatched);
+		const isDomains = this.mode === 'domains';
+		const isUnmatched = this.mode === 'unmatched';
+		const isApps = !isDomains && !isUnmatched;
+		this.appTabBtn.setAttribute('aria-pressed', String(isApps));
+		this.domainTabBtn.setAttribute('aria-pressed', String(isDomains));
+		if (this.unmatchedTabBtn) this.unmatchedTabBtn.setAttribute('aria-pressed', String(isUnmatched));
+		if (this.appSearch) this.appSearch.hidden = !isApps;
 	},
 
 	_renderFilterBar(data, hiddenCount) {
+		this._syncTopSwitch();
+		if (this.mode === 'domains' || this.mode === 'unmatched') return;
 		const bar = E('div', { class: 'zen-app-filter zen-segmented zu-periods', role: 'group', 'aria-label': _('Application ranking') },
 			this._filterModes().map(([mode, label]) => E('button', {
 				type: 'button',
@@ -228,16 +305,10 @@ return baseclass.extend({
 				click: () => {
 					this.mode = mode;
 					this.draw(data || this.data || { available: false });
-					if (mode === 'domains') this.loadDomains();
-					else if (mode === 'unmatched') this.loadUnmatched();
 				}
 			}, label)));
-		const canToggleCompact = this.mode !== 'unmatched' && this.mode !== 'domains' && (hiddenCount > 0 || this.showAll);
-		if (!canToggleCompact) {
-			this.body.appendChild(bar);
-			return;
-		}
-		const toggleBtn = E('button', {
+		const canToggleCompact = hiddenCount > 0 || this.showAll;
+		const toggleBtn = canToggleCompact ? E('button', {
 			type: 'button',
 			class: 'zen-app-compact-toggle',
 			'aria-pressed': String(this.showAll),
@@ -246,8 +317,8 @@ return baseclass.extend({
 				if (!this.showAll) this.expandedSections.clear();
 				this.draw(data || this.data || { available: false });
 			}
-		}, this.showAll ? '精简展示（隐藏低流量）' : '显示全部（已收起 ' + hiddenCount + ' 项低流量）');
-		this.body.appendChild(E('div', { class: 'zen-app-toolbar' }, [bar, toggleBtn]));
+		}, this.showAll ? '隐藏低流量项' : '显示全部（含 ' + hiddenCount + ' 项低流量）') : null;
+		this.body.appendChild(E('div', { class: 'zen-app-toolbar zen-app-subbar' }, [bar, toggleBtn].filter(Boolean)));
 	},
 
 	_partitionRows(list, sectionKey, maxShown, minKeep, minBytes) {
@@ -640,23 +711,39 @@ return baseclass.extend({
 				const hasSubs = subs.length > 0;
 				const expanded = hasSubs && st.expanded.has(item.domain);
 
-				const iconImg = brandIcons.domain(item.domain, item.app_id, item.app_name, 22);
+				const appBadgeText = item.app_id ? (names[item.app_id] || nameAliases[String(item.app_name || '').toLowerCase()] || item.app_name || '') : (item.app_name || '');
+				const isUnidentified = !(appBadgeText && appBadgeText !== 'Unknown');
+				const iconImg = isUnidentified ? null : brandIcons.domain(item.domain, item.app_id, item.app_name, 22);
 				const badge = iconImg
 					? E('div', { class: 'zen-domain-icon' }, iconImg)
-					: E('div', { class: 'zen-domain-avatar', 'data-tone': domainAvatarTone(item.domain), 'aria-hidden': 'true' }, domainInitial(item.domain));
+					: E('div', { class: 'zen-domain-avatar', 'data-tone': isUnidentified ? 'e' : domainAvatarTone(item.domain), 'aria-hidden': 'true' }, isUnidentified ? '?' : domainInitial(item.domain));
 
-				const appBadgeText = item.app_id ? (names[item.app_id] || nameAliases[String(item.app_name || '').toLowerCase()] || item.app_name || '') : (item.app_name || '');
-				const titleKids = [E('strong', {}, item.domain)];
-				if (appBadgeText && appBadgeText !== 'Unknown') titleKids.push(E('span', { class: 'zen-domain-subtoggle' }, appBadgeText));
-				if (hasSubs) titleKids.push(E('span', { class: 'zen-domain-subtoggle' }, subs.length + ' 个子域名 ' + (expanded ? '⌃' : '⌄')));
+				const subMetaParts = [];
+				if (isUnidentified) subMetaParts.push('未识别归属');
+				if (hasSubs) subMetaParts.push(subs.length + ' 个子域名');
+				if (!isUnidentified) subMetaParts.push(appBadgeText);
+				subMetaParts.push('↓ ' + bytes(dl) + ' · ↑ ' + bytes(ul));
 
-				const metaParts = [
-					'↓ ' + bytes(dl) + ' · ↑ ' + bytes(ul),
-					(Number(item.connections) || 0) + ' 次连接'
-				];
-				if (!this.mac && Number(item.devices) > 0) metaParts.push(item.devices + ' 台设备');
+				const rightKids = [];
+				if (isUnidentified && this.hasUnmatched) {
+					rightKids.push(E('button', {
+						type: 'button',
+						class: 'zen-domain-assign-btn',
+						click: ev => {
+							ev.stopPropagation();
+							this.unmatchedState.selected.clear();
+							for (const s of subs) if (s.host) this.unmatchedState.selected.add(s.host);
+							this.unmatchedState.selected.add(item.domain);
+							this.mode = 'unmatched';
+							this.draw(this.data || { available: false });
+							this.loadUnmatched();
+						}
+					}, '+ 归属应用'));
+				}
+				rightKids.push(E('span', { class: 'zen-domain-total' }, bytes(total)));
+				if (hasSubs) rightKids.push(domainChevSvg());
 
-				const rowAttrs = { type: 'button', class: 'zen-domain-row' };
+				const rowAttrs = { type: 'button', class: 'zen-domain-row' + (isUnidentified ? ' is-unidentified' : '') };
 				if (hasSubs) {
 					rowAttrs['aria-expanded'] = String(expanded);
 					rowAttrs.click = () => {
@@ -669,11 +756,12 @@ return baseclass.extend({
 					badge,
 					E('div', { class: 'zen-domain-body' }, [
 						E('div', { class: 'zen-domain-head' }, [
-							E('span', { class: 'zen-domain-title' }, titleKids),
-							E('span', { class: 'zen-domain-total' }, bytes(total))
-						]),
-						E('div', { class: 'zen-domain-bar', 'aria-hidden': 'true' }, E('i', { style: 'width:' + pct })),
-						E('div', { class: 'zen-domain-meta' }, metaParts.join(' · '))
+							E('div', { class: 'zen-domain-text' }, [
+								E('strong', { class: 'zen-domain-name' }, item.domain),
+								E('div', { class: 'zen-domain-meta' }, subMetaParts.join(' · '))
+							]),
+							E('div', { class: 'zen-domain-right' }, rightKids)
+						])
 					])
 				]);
 
@@ -707,6 +795,8 @@ return baseclass.extend({
 	draw(data) {
 		this.body.replaceChildren();
 		if (!data?.available) {
+			if (this.covPill) this.covPill.hidden = true;
+			this.onData?.({ available: false });
 			if (this.mode === 'domains' && (this.hasTopDomains || this.hasUnmatched)) {
 				this.notice.textContent = '';
 				this._renderFilterBar(data, 0);
@@ -738,6 +828,37 @@ return baseclass.extend({
 		const refTotal = devTotal || sumApps;
 		const minAppBytes = refTotal >= 50 * 1048576 ? 1048576 : (refTotal >= 1048576 ? 102400 : 0);
 		const minProtoBytes = refTotal >= 20 * 1048576 ? 1048576 : 65536;
+		const q = (this.appQuery || '').trim().toLowerCase();
+		const matchQuery = app => !q || String(app.label || '').toLowerCase().includes(q) || String(app.name || '').toLowerCase().includes(q);
+		const summaryApps = sort(data.applications
+			.filter(app => (data.breakdown ? app.kind === 'application' : app.identified === true))
+			.map(app => ({ ...app, label: appLabel(app) })));
+		const covTotal = refTotal;
+		const covIdentified = data.breakdown ? ((Number(data.breakdown.applications.download) || 0) + (Number(data.breakdown.applications.upload) || 0))
+			: summaryApps.reduce((s, a) => s + (Number(a.download) || 0) + (Number(a.upload) || 0), 0);
+		const covPct = covTotal > 0 ? Math.min(100, Math.max(0, covIdentified / covTotal * 100)) : 0;
+		if (this.covPill) {
+			this.covPill.hidden = !(covTotal > 0);
+			this.covLabel.textContent = '已识别 ' + covPct.toFixed(1) + '% · ' + bytes(covIdentified) + ' / ' + bytes(covTotal);
+			this.covBarFill.style.width = covPct.toFixed(1) + '%';
+		}
+		this.onData?.({
+			available: true,
+			coverage: covPct,
+			identifiedBytes: covIdentified,
+			totalBytes: covTotal,
+			appCount: summaryApps.filter(a => (Number(a.download) || 0) + (Number(a.upload) || 0) > 0).length,
+			topApps: summaryApps.filter(a => (Number(a.download) || 0) + (Number(a.upload) || 0) > 0).slice(0, 5).map(app => {
+				const tot = (Number(app.download) || 0) + (Number(app.upload) || 0);
+				return {
+					id: app.id, key: app.key || String(app.id), label: app.label,
+					download: Number(app.download) || 0, upload: Number(app.upload) || 0, total: tot,
+					share: covTotal > 0 ? tot / covTotal * 100 : 0,
+					iconNode: () => brandIcons.application(app, 20),
+					initial: domainInitial(app.label), tone: domainAvatarTone(app.label)
+				};
+			})
+		});
 		let rows, hiddenCount = 0;
 		if (data.breakdown) {
 			for (const key of ['applications', 'protocols', 'unknown', 'pending', 'difference', 'excess']) {
@@ -750,106 +871,130 @@ return baseclass.extend({
 				if (this.mode === 'game') return ['game', 'vendor', 'portal', 'ai'].includes(app.category) || [395, 65556, 65557, 65558].includes(app.id);
 				return true;
 			};
-			const applications = sort(data.applications.filter(app => app.kind === 'application' && matchCategory(app)).map(app => ({ ...app, label: appLabel(app) })));
+			const applications = sort(data.applications.filter(app => app.kind === 'application' && matchCategory(app)).map(app => ({ ...app, label: appLabel(app) })).filter(matchQuery));
 			const appsPart = this._partitionRows(applications, 'apps', 10, 5, minAppBytes);
 			rows = [...appsPart.shown];
 			hiddenCount += appsPart.hidden.length;
 			if (appsPart.hidden.length) rows.push({ tail: true, sectionKey: 'apps', items: appsPart.hidden, unitLabel: '应用' });
 			if (this.mode === 'all') {
-				const infrastructure = sort(data.applications.filter(app => app.kind === 'infrastructure').map(app => ({ ...app, label: appLabel(app) })));
+				const infrastructure = sort(data.applications.filter(app => app.kind === 'infrastructure').map(app => ({ ...app, label: appLabel(app) })).filter(matchQuery));
 				if (infrastructure.length) {
 					const infraPart = this._partitionRows(infrastructure, 'infra', 4, 2, minProtoBytes);
 					hiddenCount += infraPart.hidden.length;
 					rows.push({ section: _('Shared CDN / cloud') }, ...infraPart.shown);
 					if (infraPart.hidden.length) rows.push({ tail: true, sectionKey: 'infra', items: infraPart.hidden, unitLabel: '云服务' });
 				}
-				const protocols = sort(data.applications.filter(app => app.kind === 'protocol').map(app => ({ ...app, label: appLabel(app) })));
+				const protocols = sort(data.applications.filter(app => app.kind === 'protocol').map(app => ({ ...app, label: appLabel(app) })).filter(matchQuery));
 				if (protocols.length) {
 					const protoPart = this._partitionRows(protocols, 'proto', 4, 2, minProtoBytes);
 					hiddenCount += protoPart.hidden.length;
 					rows.push({ section: _('Protocol only') }, ...protoPart.shown);
 					if (protoPart.hidden.length) rows.push({ tail: true, sectionKey: 'proto', items: protoPart.hidden, unitLabel: '协议' });
 				}
-				const states = [];
-				for (const [key, label] of [['unknown', _('Unidentified connections')], ['pending', _('Recognition in progress')], ['difference', _('Unattributed difference')]]) {
-					const value = data.breakdown[key];
-					if (value.download + value.upload > 0) states.push({ ...value, label, identified: false });
+				if (!q) {
+					const states = [];
+					for (const [key, label] of [['unknown', _('Unidentified connections')], ['pending', _('Recognition in progress')], ['difference', _('Unattributed difference')]]) {
+						const value = data.breakdown[key];
+						if (value.download + value.upload > 0) states.push({ ...value, label, identified: false });
+					}
+					if (states.length) rows.push({ section: _('Recognition status and differences') }, ...states);
 				}
-				if (states.length) rows.push({ section: _('Recognition status and differences') }, ...states);
 			}
 		} else {
-			// Older backends do not expose enough information to split the gap.
-			const allRows = data.applications.filter(app => app.identified === true).map(app => ({ ...app, label: appLabel(app) }));
+			const allRows = data.applications.filter(app => app.identified === true).map(app => ({ ...app, label: appLabel(app) })).filter(matchQuery);
 			const unknown = data.unattributed;
-			if (validBytes(unknown) && unknown.download + unknown.upload > 0) allRows.push({ ...unknown, label: _('Unclassified'), identified: false });
+			if (!q && validBytes(unknown) && unknown.download + unknown.upload > 0) allRows.push({ ...unknown, label: _('Unclassified'), identified: false });
 			sort(allRows);
 			const legacyPart = this._partitionRows(allRows, 'apps', 10, 5, minAppBytes);
 			hiddenCount += legacyPart.hidden.length;
 			rows = [...legacyPart.shown];
 			if (legacyPart.hidden.length) rows.push({ tail: true, sectionKey: 'apps', items: legacyPart.hidden, unitLabel: '应用' });
 		}
-		if(data.breakdown&&data.device){
-			const total=devTotal,identified=data.breakdown.applications.download+data.breakdown.applications.upload;
-			const coverage=total>0?Math.min(100,Math.max(0,identified/total*100)):0;
-			this.body.appendChild(E('div',{class:'zen-app-coverage'},[
-				E('div',{},[E('span',{},_('Application coverage')),E('strong',{},coverage.toFixed(1)+'%')]),
-				E('div',{},[E('span',{},_('Not attributed to an app')),E('strong',{},(total>0?100-coverage:0).toFixed(1)+'%')]),
-				E('div',{},[E('span',{},_('Recorded total')),E('strong',{},bytes(total))])
-			]));
-		}
-		this._renderFilterBar(data, hiddenCount);
 		if (this.mode === 'domains' && (this.hasTopDomains || this.hasUnmatched)) {
+			this._renderFilterBar(data, hiddenCount);
 			this._drawDomains();
 			return;
 		}
+		this._renderFilterBar(data, hiddenCount);
 		if (this.mode === 'unmatched' && this.hasUnmatched) {
 			this._drawUnmatched();
 			return;
 		}
-		if (!rows.length) { this.body.appendChild(E('p', { class: 'zen-app-muted' }, _('No application records for this hour.'))); return; }
+		if (!rows.length) { this.body.appendChild(E('p', { class: 'zen-app-muted' }, q ? '没有匹配该关键字的应用或服务。' : _('No application records for this hour.'))); return; }
 		const dataRows = rows.filter(r => !r.section && !r.tail);
 		const grandTotal = refTotal || dataRows.reduce((s, r) => s + (Number(r.upload) || 0) + (Number(r.download) || 0), 0);
 		const maxRowBytes = Math.max(1, ...dataRows.map(r => (Number(r.upload) || 0) + (Number(r.download) || 0)));
-		this.body.appendChild(E('table', { class: 'table zen-app-usage-table' }, [
-			E('thead', {}, E('tr', {}, [_('Application / service'), _('Upload'), _('Download'), _('Total')].map(label => E('th', {}, label)))),
-			E('tbody', {}, rows.flatMap(app => {
-				if (app.section) return [E('tr', { class: 'zen-app-section' }, E('th', { colspan: 4, scope: 'rowgroup' }, app.section))];
-				if (app.tail) {
-					const tailUl = app.items.reduce((s, i) => s + (Number(i.upload) || 0), 0);
-					const tailDl = app.items.reduce((s, i) => s + (Number(i.download) || 0), 0);
-					return [E('tr', { class: 'zen-app-tail-row' }, [
-						E('td', {}, E('button', {
-							type: 'button',
-							class: 'zen-app-tail-btn',
-							click: () => {
-								this.expandedSections.add(app.sectionKey);
-								this.draw(data);
-							}
-						}, '展开其余 ' + app.items.length + ' 项低流量' + app.unitLabel + ' ⌄')),
-						E('td', { class: 'zen-tf-ul' }, bytes(tailUl)),
-						E('td', { class: 'zen-tf-dl' }, bytes(tailDl)),
-						E('td', {}, bytes(tailUl + tailDl))
-					])];
-				}
-				const rowTotal = (Number(app.upload) || 0) + (Number(app.download) || 0);
-				const share = grandTotal > 0 ? rowTotal / grandTotal * 100 : 0;
-				const shareText = grandTotal > 0 && rowTotal > 0 ? (share >= 0.1 ? share.toFixed(1) + '%' : '<0.1%') : '';
-				const barWidth = Math.max(2, Math.min(100, rowTotal / maxRowBytes * 100)).toFixed(1) + '%';
-				const key=app.key||String(app.id),rate=this.rates.get(app.id),sources=Array.isArray(app.sources)?app.sources.slice(0,64):[];
-				const icon=brandIcons.application(app,24);
-				const heading=E('span',{class:'zen-app-name'},[...(icon?[icon]:[]),E('strong',{},app.label)]);
-				const rowHead=E('div',{class:'zen-app-row-head'},[
-					heading,
-					sources.length?E('button',{type:'button',class:'zen-app-source','aria-expanded':String(this.expandedKey===key),click:()=>{this.expandedKey=this.expandedKey===key?null:key;this.draw(data);}},[...new Set(sources.map(s=>sourceName(s.source)))].join(' / ')):'',
-					shareText?E('span',{class:'zen-app-pct'},shareText):''
-				]);
-				const labelChildren = [rowHead];
-				if (rowTotal > 0) labelChildren.push(E('div', { class: 'zen-app-bar', 'aria-hidden': 'true' }, E('i', { style: 'width:' + barWidth })));
-				if (rate) labelChildren.push(E('small',{class:'zen-app-rate'},'↑ '+bytes(rate.upload)+'/s · ↓ '+bytes(rate.download)+'/s'));
-				const result=[E('tr',{class:app.identified?'':'is-unclassified'},[E('td',{},labelChildren),E('td',{class:'zen-tf-ul'},bytes(app.upload)),E('td',{class:'zen-tf-dl'},bytes(app.download)),E('td',{},bytes(rowTotal))])];
-				if(this.expandedKey===key&&sources.length)result.push(E('tr',{},E('td',{colspan:4},E('ul',{class:'zen-app-source-list'},sources.map(source=>E('li',{},sourceName(source.source)+' · '+(source.version||'—')+' · ↑ '+bytes(source.upload)+' · ↓ '+bytes(source.download)))))));
-				return result;
-			}))
+		const table = E('div', { class: 'zen-app-table' });
+		table.appendChild(E('div', { class: 'zen-app-thead' }, [
+			E('span', {}, '应用 / 服务'),
+			E('span', {}, '流量占比'),
+			E('span', {}, _('Download')),
+			E('span', {}, _('Upload')),
+			E('span', {}, _('Total')),
+			E('span', {}, '')
 		]));
+		for (const app of rows) {
+			if (app.section) {
+				table.appendChild(E('div', { class: 'zen-app-sec-divider' }, app.section));
+				continue;
+			}
+			if (app.tail) {
+				const tailUl = app.items.reduce((s, i) => s + (Number(i.upload) || 0), 0);
+				const tailDl = app.items.reduce((s, i) => s + (Number(i.download) || 0), 0);
+				table.appendChild(E('button', {
+					type: 'button',
+					class: 'zen-app-tail-btn',
+					click: () => {
+						this.expandedSections.add(app.sectionKey);
+						this.draw(data);
+					}
+				}, '展开其余 ' + app.items.length + ' 项低流量' + app.unitLabel + '（' + bytes(tailUl + tailDl) + '）⌄'));
+				continue;
+			}
+			const rowTotal = (Number(app.upload) || 0) + (Number(app.download) || 0);
+			const share = grandTotal > 0 ? rowTotal / grandTotal * 100 : 0;
+			const shareText = grandTotal > 0 && rowTotal > 0 ? (share >= 0.1 ? share.toFixed(1) + '%' : '<0.1%') : '—';
+			const barWidth = Math.max(2, Math.min(100, rowTotal / maxRowBytes * 100)).toFixed(1) + '%';
+			const key = app.key || String(app.id), rate = this.rates.get(app.id), sources = Array.isArray(app.sources) ? app.sources.slice(0, 64) : [];
+			const hasSources = sources.length > 0;
+			const isExpanded = hasSources && this.expandedKey === key;
+			const icon = brandIcons.application(app, 20);
+			const badge = icon
+				? E('div', { class: 'zen-app-ticon' }, icon)
+				: E('div', { class: 'zen-app-ticon zen-domain-avatar', 'data-tone': domainAvatarTone(app.label), 'aria-hidden': 'true' }, domainInitial(app.label));
+			const nameBlock = E('div', { class: 'zen-app-tname' }, [
+				E('strong', {}, app.label),
+				rate ? E('small', {}, '实时 ↓ ' + bytes(rate.download) + '/s · ↑ ' + bytes(rate.upload) + '/s') : null
+			].filter(Boolean));
+			const shareCell = E('div', { class: 'zen-app-share-cell' }, [
+				E('div', { class: 'zen-app-share-head' }, [
+					E('strong', {}, shareText),
+					E('span', {}, bytes(rowTotal))
+				]),
+				E('div', { class: 'zen-app-share-track', 'aria-hidden': 'true' }, E('i', { style: 'width:' + barWidth }))
+			]);
+			const cells = [
+				E('div', { class: 'zen-app-tapp' }, [badge, nameBlock]),
+				shareCell,
+				E('span', { class: 'zen-app-tcell-num zen-tf-dl' }, bytes(app.download)),
+				E('span', { class: 'zen-app-tcell-num zen-tf-ul' }, bytes(app.upload)),
+				E('span', { class: 'zen-app-tcell-total' }, bytes(rowTotal)),
+				E('span', { class: 'zen-app-trow-chev' }, hasSources ? domainChevSvg() : '')
+			];
+			const mainEl = hasSources
+				? E('button', {
+					type: 'button', class: 'zen-app-trow-main', 'aria-expanded': String(isExpanded),
+					click: () => { this.expandedKey = this.expandedKey === key ? null : key; this.draw(data); }
+				}, cells)
+				: E('div', { class: 'zen-app-trow-main' }, cells);
+			const rowKids = [mainEl];
+			if (isExpanded) {
+				rowKids.push(E('div', { class: 'zen-app-src-detail' }, sources.map(source =>
+					E('span', {}, sourceName(source.source) + (source.version ? ' (' + source.version + ')' : '') + ' · ↓ ' + bytes(source.download) + ' · ↑ ' + bytes(source.upload))
+				)));
+			}
+			table.appendChild(E('div', { class: 'zen-app-trow' + (app.identified ? '' : ' is-unclassified') }, rowKids));
+		}
+		this.body.appendChild(table);
 	}
 });

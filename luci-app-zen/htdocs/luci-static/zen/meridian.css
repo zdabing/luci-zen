@@ -1,47 +1,122 @@
-/* Meridian (Default) v2.0.0: snow-white canvas, pure white elevated cards, graphite dark mode.
- * Color palette & 5-color accents are strictly governed by theme.css. */
+/* Meridian (Default) — Modern Minimalist / macOS Depth:
+ * Frosted porcelain header/sidebar/modals, solid accent active navigation pills,
+ * pure-white micro-cards with diffused shadows. Palette & 5-color accents governed by theme.css. */
 
 :root[data-skin="meridian"] body { background: var(--bg-base); color: var(--text); font-variant-numeric: tabular-nums; }
 :root[data-skin="meridian"] body > header {
-  background: var(--bg-panel); border: 0; border-bottom: 1px solid var(--line);
-  box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: var(--bg-glass); border: 0; border-bottom: 1px solid var(--line);
+  box-shadow: none; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
-:root[data-skin="meridian"] .zc-app-nav { margin: 0 0 12px; padding: 12px 0 2px; border-bottom: 0; background: transparent; gap: 8px; }
-:root[data-skin="meridian"] .zc-app-nav a { gap: 7px; min-height: 40px; padding: 8px 15px; border: 1px solid transparent; border-radius: var(--radius-control); font-weight: 550; color: var(--text-secondary); }
+:root[data-skin="meridian"] body > header .brand {
+  font-size: 16.5px; font-weight: 650; letter-spacing: -.02em; max-width: 210px;
+}
+:root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li > a {
+  min-height: 36px; padding: 6px 13px; border-radius: 999px; font-size: 13.5px; font-weight: 550;
+}
+:root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li > a:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text);
+}
+:root[data-skin="meridian"][data-layout="top"] .main-left .slide-menu {
+  background: var(--bg-glass); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow-menu); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+:root[data-skin="meridian"] .main-left {
+  background: var(--bg-glass); border-right: 1px solid var(--line);
+  backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+:root[data-skin="meridian"] .zc-app-nav {
+  margin: 0 0 14px; padding: 10px 0 4px; border-bottom: 0; background: transparent; gap: 8px;
+}
+:root[data-skin="meridian"] .zc-app-nav a {
+  gap: 7px; min-height: 38px; padding: 7px 15px; border: 1px solid transparent; border-radius: var(--radius-control);
+  font-weight: 550; color: var(--text-secondary);
+}
 :root[data-skin="meridian"] .zc-app-nav a:hover { background: var(--bg-panel); border-color: var(--line); color: var(--text); }
-:root[data-skin="meridian"] .zc-app-nav a[aria-current="page"] { background: var(--bg-panel); border-color: var(--line); color: var(--accent-strong); font-weight: 600; box-shadow: var(--shadow-card); }
-:root[data-skin="meridian"] :is(.nav > li.active > a, .slide-menu .active > a) { background: var(--accent-soft); color: var(--accent-strong); border-radius: var(--radius-control); }
-:root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li.active > a { background: var(--accent-soft); color: var(--accent-strong); border-radius: var(--radius-control); }
-:root[data-skin="meridian"] :is(.zen-mode-toggle, .zen-settings-link, .zen-appearance-trigger, .rf-system-button) { border-radius: var(--radius-control); }
-:root[data-skin="meridian"] :is(.zen-dash-panel, .za-panel, .za-detail, .zen-updates, .rf-router, .rf-live, .rf-share-bounded, .zen-dash-devices) {
+:root[data-skin="meridian"] .zc-app-nav a[aria-current="page"] {
+  background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+:root[data-skin="meridian"] .zc-app-nav a[aria-current="page"] .apple-nav-icon { color: var(--on-accent); }
+
+/* Sidebar & top nav active pill: solid Apple accent pill */
+:root[data-skin="meridian"] :is(.nav > li.active > a, .slide-menu .active > a) {
+  background: var(--accent); color: var(--on-accent); border-radius: var(--radius-control); font-weight: 600;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+:root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li.active > a {
+  background: var(--accent); color: var(--on-accent); border-radius: 999px; font-weight: 600;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+:root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li.active > a:hover {
+  background: var(--accent-press); color: var(--on-accent);
+}
+:root[data-skin="meridian"] :is(.zen-mode-toggle, .zen-settings-link, .zen-appearance-trigger, .rf-system-button) {
+  border-radius: var(--radius-control);
+}
+
+/* Primary Bento cards: pure white + soft diffused depth shadow */
+:root[data-skin="meridian"] :is(.zen-dash-panel, .za-panel, .za-ov-card, .za-detail, .zen-updates, .rf-router, .rf-live, .rf-share-bounded, .zen-dash-devices, .zen-settings-nav, .zen-settings-stage) {
   background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
 }
+/* Native LuCI CBI compatibility */
 :root[data-skin="meridian"] .cbi-section:not(#zen-notifications .cbi-section),
 :root[data-skin="meridian"] .zen-preferences:not(#zen-settings .zen-preferences) {
   background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
 }
-:root[data-skin="meridian"] #zen-dashboard:not([data-home-layout="split"]) :is(.rf-router, .rf-live, .rf-share-bounded, .zen-dash-devices) { padding: 22px 24px; }
-:root[data-skin="meridian"] .zen-dash-devices .zen-dash-dev-row { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-micro); }
-:root[data-skin="meridian"] .zen-dash-devices .zen-dash-dev-row:hover { background: var(--bg-panel); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-:root[data-skin="meridian"] .rf-health :is(.rf-health-metric, .zen-dash-health-metric) { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-micro); }
+:root[data-skin="meridian"] .cbi-page-actions {
+  background: var(--bg-glass); border: 1px solid var(--line); border-radius: var(--radius-card);
+  backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--shadow-card);
+}
+:root[data-skin="meridian"] #zen-dashboard:not([data-home-layout="split"]) :is(.rf-router, .rf-live, .rf-share-bounded, .zen-dash-devices) {
+  padding: 22px 24px;
+}
+
+/* Secondary micro-cards: strictly pure white (#ffffff) with 1px hairline border (NO gray cards) */
+:root[data-skin="meridian"] .zen-dash-devices .zen-dash-dev-row {
+  background: var(--bg-micro); border: 1px solid var(--line); border-radius: var(--radius-micro);
+}
+:root[data-skin="meridian"] .zen-dash-devices .zen-dash-dev-row:hover {
+  background: var(--bg-micro); border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+:root[data-skin="meridian"] .rf-health :is(.rf-health-metric, .zen-dash-health-metric),
+:root[data-skin="meridian"] .rf-router .zen-dash-connection,
+:root[data-skin="meridian"] .rf-live .zen-dash-stat {
+  background: var(--bg-micro); border: 1px solid var(--line); border-radius: var(--radius-micro); box-shadow: none;
+}
 :root[data-skin="meridian"] .rf-health-track { background: var(--progress-track); }
 :root[data-skin="meridian"] .rf-health-fill { background: var(--ul); }
 :root[data-skin="meridian"] .rf-health > :nth-child(2) .rf-health-fill { background: var(--dl); }
 :root[data-skin="meridian"] .rf-health > :nth-child(3) .rf-health-fill { background: var(--warn); }
 :root[data-skin="meridian"] .rf-health > :nth-child(4) :is(.rf-health-fill, .zen-dash-health-track i) { background: var(--ok); }
 :root[data-skin="meridian"] .rf-wan-status:has([data-state="connected"])::before { background: var(--ok); box-shadow: 0 0 0 5px var(--ok-soft); }
-:root[data-skin="meridian"] .rf-router .zen-dash-connection { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-micro); }
-:root[data-skin="meridian"] .rf-live .zen-dash-stat { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-micro); }
 :root[data-skin="meridian"] .rf-live .zen-dash-stat .v { color: var(--text); }
 :root[data-skin="meridian"] .rf-live .zen-dash-stat.rx .k { color: var(--dl); }
 :root[data-skin="meridian"] .rf-live .zen-dash-stat.tx .k { color: var(--ul); }
 :root[data-skin="meridian"] .rf-live .zen-dash-svg .line.rx { stroke: var(--dl); }
 :root[data-skin="meridian"] .rf-live .zen-dash-svg .fill.rx { fill: var(--dl); }
 :root[data-skin="meridian"] .zen-dash-dev-row .zen-dash-dev-download { color: var(--dl); }
-:root[data-skin="meridian"] :is(.zen-dash-dev-row.selected, .zen-dash-dev-row.open) { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
-:root[data-skin="meridian"] :is(.zen-dash-devices .zen-dash-dev-icon[data-device-type], .zen-device-brand) { background: var(--accent-soft); color: var(--accent-strong); }
-:root[data-skin="meridian"] :is(.zen-device-drawer, .zen-preferences-dialog) { background: var(--bg-panel); backdrop-filter: none; -webkit-backdrop-filter: none; }
-:root[data-skin="meridian"] :is(.zen-device-drawer, .zen-dash-disk-dialog, .zen-preferences-dialog)::backdrop { background: var(--modal-mask); backdrop-filter: none; }
+:root[data-skin="meridian"] :is(.zen-dash-dev-row.selected, .zen-dash-dev-row.open) {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--text);
+}
+:root[data-skin="meridian"] :is(.zen-dash-devices .zen-dash-dev-icon[data-device-type], .zen-device-brand) {
+  background: var(--accent-soft); color: var(--accent-strong);
+}
+
+/* Modals, Drawers & Mobile Tab Bar: frosted depth */
+:root[data-skin="meridian"] :is(.zen-device-drawer, .zen-preferences-dialog, #modal_overlay > .modal) {
+  background: var(--bg-panel); box-shadow: var(--shadow-menu);
+}
+:root[data-skin="meridian"] :is(.zen-device-drawer, .zen-dash-disk-dialog, .zen-preferences-dialog)::backdrop {
+  background: var(--modal-mask); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+:root[data-skin="meridian"] #modal_overlay {
+  background: var(--modal-mask); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+:root[data-skin="meridian"] .zen-mobile-tabbar {
+  background: var(--bg-glass); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
 :root[data-skin="meridian"] :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 :root[data-skin="meridian"] :is(.rf-copy, .rf-system-button, .zen-pref-choice) { transition: background-color .15s, border-color .15s, transform .15s; }
 :root[data-skin="meridian"] .zen-pref-choice:active { transform: scale(.985); }
@@ -52,6 +127,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-skin="meridian"] :is(.rf-copy, .rf-system-button, .zen-pref-choice) { transition: none; transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-skin="meridian"] :is(body > header, .main-left, .zen-mobile-tabbar, .cbi-page-actions) {
+    background: var(--bg-panel); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
 }
 @media (forced-colors: active) {
   :root[data-skin="meridian"] body > header { background: Canvas; border: 1px solid CanvasText; }

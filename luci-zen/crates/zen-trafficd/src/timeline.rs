@@ -206,6 +206,7 @@ impl DeviceTimeline {
             "today": today,
             "since": since,
             "retention_days": crate::state::RETENTION_DAYS,
+            "global": policies.global(),
             "total": crate::p2p::counters_json(all_time),
             "days": days_json,
             "devices": devices_json,

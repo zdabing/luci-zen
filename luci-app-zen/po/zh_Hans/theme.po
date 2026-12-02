@@ -1152,17 +1152,17 @@ msgid "Visual theme"
 msgstr "界面主题"
 
 msgid "Meridian"
-msgstr "Meridian 默认"
+msgstr "现代极简（默认）"
 
 msgid "Snow-white canvas, pure white cards and soft elevation."
-msgstr "雪白画布、纯白实色卡片与柔和投影。"
+msgstr "浅灰画布、磨砂层次、纯白微卡与柔和漫反射阴影。"
 
 
 msgid "Apple"
-msgstr "Apple 卡片"
+msgstr "纯净白（扁平）"
 
 msgid "Crisp light-blue canvas, flat white cards and tinted icons."
-msgstr "微蓝清透白画布、极简平卡与彩色图标。"
+msgstr "雪白画布、零阴影纯白扁平微卡与柔和彩色图标。"
 
 msgid "Accent color"
 msgstr "主题色"

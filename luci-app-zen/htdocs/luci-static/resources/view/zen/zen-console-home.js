@@ -6,6 +6,7 @@
 'require view.zen.zen-format as fmt';
 'require view.zen.zen-wan-share as shares';
 
+const callStatus = rpc.declare({ object: 'zen.traffic', method: 'getStatus' });
 const callP2pUsage = rpc.declare({ object: 'zen.traffic', method: 'getP2pUsage' });
 const el = (tag, cls, text) => {
 	const n = document.createElement(tag);
@@ -25,7 +26,10 @@ const ICON_PATHS = {
 	dl: ['M8 2.5v8.5', 'M4.5 7.5 8 11l3.5-3.5', 'M3 13.5h10'],
 	ul: ['M8 11V2.5', 'M4.5 6 8 2.5 11.5 6', 'M3 13.5h10'],
 	chart: ['M3 13V8.5M8 13V4M13 13V6.5'],
-	shield: ['M8 2 3 4v3.8c0 3.1 2.1 5.3 5 6.2 2.9-.9 5-3.1 5-6.2V4L8 2Z', 'm6 8 1.4 1.4L10.3 6.5']
+	shield: ['M8 2 3 4v3.8c0 3.1 2.1 5.3 5 6.2 2.9-.9 5-3.1 5-6.2V4L8 2Z', 'm6 8 1.4 1.4L10.3 6.5'],
+	search: ['M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z', 'm14 14-3.4-3.4'],
+	sync: ['M2.5 8a5.5 5.5 0 0 1 9.5-3.8l1.2 1.2', 'M13.5 2.8v2.8h-2.8', 'M13.5 8a5.5 5.5 0 0 1-9.5 3.8l-1.2-1.2', 'M2.5 13.2v-2.8h2.8'],
+	warn: ['M8 2.2 14.3 13a.8.8 0 0 1-.7 1.2H2.4a.8.8 0 0 1-.7-1.2L8 2.2Z', 'M8 6.5v3.5', 'M8 12h.01']
 };
 
 function svgIcon(name, cls) {
@@ -71,9 +75,15 @@ function decorateDevices(devices, syncTodayUsage) {
 
 	const deviceModel = devicesModule;
 	const toolbar = devices.querySelector('.zen-device-toolbar');
+	let syncFilterPills = null;
 	if (toolbar) {
-		if (head) head.append(toolbar);
 		const filterSelect = toolbar.querySelector('select:not(.rf-device-sort)');
+		const searchInput = toolbar.querySelector('input[type="search"], .zen-device-search');
+		if (searchInput && !searchInput.parentElement?.classList.contains('rf-search-wrap')) {
+			const wrap = el('div', 'rf-search-wrap');
+			searchInput.before(wrap);
+			wrap.append(svgIcon('search', 'rf-search-icon'), searchInput);
+		}
 		if (filterSelect) {
 			filterSelect.replaceChildren(...[
 				['all', '全部设备'],
@@ -87,8 +97,40 @@ function decorateDevices(devices, syncTodayUsage) {
 				opt.value = value;
 				return opt;
 			}));
+			filterSelect.classList.add('rf-hidden-filter-select');
+			if (filterSelect.previousElementSibling?.classList.contains('zen-picker')) {
+				filterSelect.previousElementSibling.classList.add('rf-hidden-filter-picker');
+			}
 			filterSelect.value = deviceModel.connection || 'all';
 			filterSelect.zenPicker?.refresh();
+
+			if (!devices.querySelector('.rf-dev-quick-pills')) {
+				const pills = el('div', 'rf-dev-quick-pills zen-segmented');
+				pills.setAttribute('role', 'group');
+				pills.setAttribute('aria-label', '快速筛选设备');
+				const pillButtons = [];
+				for (const [val, label] of [['all', '全部'], ['online', '在线'], ['wifi', '无线'], ['wired', '有线'], ['offline', '离线']]) {
+					const b = el('button', '', label);
+					b.type = 'button';
+					b.dataset.filter = val;
+					b.setAttribute('aria-pressed', String((deviceModel.connection || 'all') === val));
+					b.addEventListener('click', () => {
+						filterSelect.value = val;
+						filterSelect.zenPicker?.refresh();
+						filterSelect.dispatchEvent(new Event('change', { bubbles: true }));
+						syncFilterPills?.(val);
+					});
+					pills.append(b);
+					pillButtons.push(b);
+				}
+				syncFilterPills = activeVal => {
+					for (const b of pillButtons) {
+						b.setAttribute('aria-pressed', String(b.dataset.filter === activeVal));
+					}
+				};
+				filterSelect.addEventListener('change', () => syncFilterPills(filterSelect.value));
+				toolbar.prepend(pills);
+			}
 		}
 
 		const sortOptions = [
@@ -115,6 +157,7 @@ function decorateDevices(devices, syncTodayUsage) {
 		});
 		toolbar.append(sorter);
 		deviceModel.enhanceSelect(sorter);
+		if (head) head.after(toolbar);
 	}
 
 	const colHead = devices.querySelector('.zen-dash-dev-columns');
@@ -126,7 +169,8 @@ function decorateDevices(devices, syncTodayUsage) {
 			el('span', 'rf-col-conn', '连接状态'),
 			el('span', 'rf-col-today', '今日流量'),
 			el('span', 'rf-col-total', '总用量'),
-			el('span', 'rf-col-speeds', '实时速率')
+			el('span', 'rf-col-speeds', '实时速率'),
+			el('span', 'rf-col-action', '')
 		);
 	}
 	if (colHead && devList && !devices.querySelector('.rf-device-table')) {
@@ -135,46 +179,79 @@ function decorateDevices(devices, syncTodayUsage) {
 		tableBox.append(colHead, devList);
 	}
 
+	const syncConnPill = row => {
+		const connEl = row.querySelector('.zen-dash-dev-conn');
+		if (!connEl) return;
+		const online = row.dataset.online ? row.dataset.online === '1' : !row.classList.contains('is-offline');
+		const labelSpan = connEl.querySelector(':scope > span:not(.rf-conn-pill):not(.rf-status-badge):not(.zen-dash-dev-session)');
+		const rawText = (labelSpan?.textContent || '').trim();
+		const pill = connEl.querySelector('.rf-conn-pill') || el('span', 'rf-conn-pill');
+		if (!pill.parentNode) connEl.prepend(pill);
+		let tone = 'is-wifi5';
+		let display = rawText || '在线';
+		if (!online) {
+			tone = 'is-offline';
+			display = '离线';
+		} else if (/2\.4/i.test(rawText)) {
+			tone = 'is-wifi2';
+		} else if (/有线|LAN|Wired/i.test(rawText)) {
+			tone = 'is-wired';
+		}
+		const nextClass = 'rf-conn-pill ' + tone;
+		if (pill.className !== nextClass) pill.className = nextClass;
+		if (pill.textContent !== display) pill.textContent = display;
+		const nameDot = row.querySelector('.rf-name-dot');
+		const nextDotClass = 'rf-name-dot ' + (online ? 'is-online' : 'is-offline');
+		if (nameDot && nameDot.className !== nextDotClass) nameDot.className = nextDotClass;
+	};
+
+	let decoratingRows = false;
 	const decorateRows = () => {
+		if (decoratingRows) return;
+		decoratingRows = true;
+		try {
 		let added = false;
 		for (const row of devices.querySelectorAll('.zen-dash-dev-row')) {
-			if (row.dataset.rfDecorated === '1') continue;
+			if (row.dataset.rfDecorated === '1') {
+				syncConnPill(row);
+				continue;
+			}
 			row.dataset.rfDecorated = '1';
 			added = true;
 
 			const iconBox = row.querySelector('.zen-dash-dev-icon');
 			const idBox = row.querySelector('.zen-dash-dev-id');
+			const nameLine = row.querySelector('.zen-dash-dev-name-line');
 			const ipEl = row.querySelector('.zen-dash-dev-ip');
 			const macEl = row.querySelector('.zen-dash-dev-mac');
 			const connEl = row.querySelector('.zen-dash-dev-conn');
+
+			if (nameLine && !nameLine.querySelector('.rf-name-dot')) {
+				const online = row.dataset.online ? row.dataset.online === '1' : !row.classList.contains('is-offline');
+				const dot = el('i', 'rf-name-dot ' + (online ? 'is-online' : 'is-offline'));
+				const editBtn = nameLine.querySelector('.zen-dash-identity-edit');
+				if (editBtn) editBtn.before(dot);
+				else nameLine.append(dot);
+			}
 
 			const identityWrap = el('div', 'rf-device-identity');
 			if (iconBox) identityWrap.append(iconBox);
 			if (idBox) identityWrap.append(idBox);
 
 			const sub = el('span', 'rf-device-sub');
-			if (ipEl && macEl) sub.append(ipEl, el('span', '', '·'), macEl);
+			if (ipEl && macEl) sub.append(ipEl, macEl);
 
 			const todayCell = el('span', 'rf-device-today');
-			todayCell.append(el('span', 'rf-up', '↑ —'), el('span', 'rf-down', '↓ —'));
+			todayCell.append(el('span', 'rf-down', '↓ —'), el('span', 'rf-up', '↑ —'));
 			const totalCell = el('span', 'rf-device-total', '—');
 			const speeds = el('div', 'rf-device-speeds');
-			for (const rate of row.querySelectorAll('.zen-dash-dev-rate')) {
+			const dlRate = row.querySelector('.zen-dash-dev-rate.zen-dash-dev-download');
+			const ulRate = row.querySelector('.zen-dash-dev-rate.zen-dash-dev-upload');
+			for (const rate of [dlRate, ulRate].filter(Boolean)) {
 				rate.prepend(el('span', 'rf-rate-arrow', rate.classList.contains('zen-dash-dev-download') ? '↓' : '↑'));
 				speeds.append(rate);
 			}
 			speeds.append(el('span', 'rf-offline-dash', '—'));
-
-			if (connEl && !connEl.querySelector('.rf-status-badge')) {
-				const online = row.dataset.online ? row.dataset.online === '1' : !row.classList.contains('is-offline');
-				const badge = el('span', 'rf-status-badge ' + (online ? 'is-online' : 'is-offline'));
-				badge.append(el('i', 'rf-status-dot'), el('span', 'rf-status-text', online ? '在线' : '离线'));
-				connEl.prepend(badge);
-				const sessionEl = connEl.querySelector('.zen-dash-dev-session');
-				if (sessionEl && (sessionEl.textContent.trim() === '在线' || sessionEl.textContent.trim() === '离线')) {
-					sessionEl.textContent = '';
-				}
-			}
 
 			row.prepend(identityWrap);
 			if (connEl) {
@@ -183,11 +260,41 @@ function decorateDevices(devices, syncTodayUsage) {
 			} else {
 				identityWrap.after(sub, todayCell, totalCell, speeds);
 			}
+			syncConnPill(row);
 		}
 		if (added) syncTodayUsage();
+		} finally {
+			decoratingRows = false;
+		}
 	};
 	decorateRows();
-	new MutationObserver(decorateRows).observe(devices, { subtree: true, childList: true });
+	new MutationObserver(decorateRows).observe(devices, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-online'] });
+
+	const emptyEl = devices.querySelector('.zen-device-empty');
+	if (emptyEl && !emptyEl.dataset.rfEnhanced) {
+		emptyEl.dataset.rfEnhanced = '1';
+		emptyEl.classList.add('zen-state-card');
+		const iconWrap = el('div', 'zen-state-icon');
+		iconWrap.append(svgIcon('search', 'zen-state-svg'));
+		const title = el('strong', 'zen-state-title', '未找到匹配的连接设备');
+		const desc = el('p', 'zen-state-desc', '尝试更换搜索关键词，或重置当前的连接筛选条件。');
+		const clearBtn = el('button', 'cbi-button zen-state-btn', '清除筛选条件');
+		clearBtn.type = 'button';
+		clearBtn.addEventListener('click', () => {
+			const searchInput = devices.querySelector('.zen-device-toolbar input[type="search"], .zen-device-search');
+			if (searchInput) {
+				searchInput.value = '';
+				searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+			const filterSelect = devices.querySelector('.zen-device-toolbar select:not(.rf-device-sort)');
+			if (filterSelect) {
+				filterSelect.value = 'all';
+				filterSelect.zenPicker?.refresh();
+				filterSelect.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+		});
+		emptyEl.replaceChildren(iconWrap, title, desc, clearBtn);
+	}
 }
 
 return baseclass.extend({
@@ -405,14 +512,118 @@ return baseclass.extend({
 		}
 		router.append(routerHead, health, connection);
 
-		const devicePlaceholder = el('section', 'zen-dash-panel');
-		const deviceStatus = el('p', 'zen-dash-dev-note', '正在读取连接设备…');
+		const devicePlaceholder = el('section', 'zen-dash-panel zen-dash-devices-placeholder');
+		const deviceStatus = el('div', 'zen-skeleton-group');
 		deviceStatus.setAttribute('role', 'status');
+		deviceStatus.setAttribute('aria-label', '正在读取连接设备…');
+		deviceStatus.append(
+			el('div', 'zen-skeleton zen-skeleton-line is-md'),
+			el('div', 'zen-skeleton zen-skeleton-row'),
+			el('div', 'zen-skeleton zen-skeleton-row'),
+			el('div', 'zen-skeleton zen-skeleton-row')
+		);
 		devicePlaceholder.append(el('h3', '', '连接设备'), deviceStatus);
 		details.hidden = true;
 		details.setAttribute('aria-hidden', 'true');
 
-		dash.replaceChildren(router, live, devicePlaceholder, details);
+		const homeHeader = el('section', 'rf-home-header');
+		const homeTitleBox = el('div', 'rf-home-title-box');
+		homeTitleBox.append(
+			el('h1', 'rf-home-h1', '网络概览'),
+			el('p', 'rf-home-subtitle', '实时网络遥测与设备连接状态')
+		);
+		const homeCapsules = el('div', 'rf-home-capsules');
+		const syncPill = el('span', 'rf-home-pill');
+		syncPill.append(svgIcon('sync', 'rf-pill-icon'), el('span', '', '5s 实时同步'));
+		const ebpfPill = el('span', 'rf-home-pill is-ok');
+		const ebpfDot = el('i', 'rf-pill-dot');
+		const ebpfText = el('span', '', 'eBPF 采集检测中…');
+		ebpfPill.append(ebpfDot, ebpfText);
+		homeCapsules.append(syncPill, ebpfPill);
+		homeHeader.append(homeTitleBox, homeCapsules);
+
+		const diagBanner = el('section', 'zen-diag-banner');
+		diagBanner.hidden = true;
+		diagBanner.setAttribute('role', 'status');
+
+		dash.replaceChildren(homeHeader, diagBanner, router, live, devicePlaceholder, details);
+
+		const DIAG_DISMISS_KEY = 'zen-diag-hfo-dismissed';
+		const renderDiagBanner = (kind, onRetry) => {
+			if (kind === 'offload') {
+				ebpfPill.className = 'rf-home-pill is-warn';
+				ebpfText.textContent = '硬件卸载限制中';
+			} else if (kind === 'offline') {
+				ebpfPill.className = 'rf-home-pill is-error';
+				ebpfText.textContent = '采集服务未响应';
+			} else {
+				ebpfPill.className = 'rf-home-pill is-ok';
+				ebpfText.textContent = 'eBPF 采集正常';
+			}
+			if (kind === 'offload') {
+				try {
+					if (sessionStorage.getItem(DIAG_DISMISS_KEY) === '1') { diagBanner.hidden = true; return; }
+				} catch (_e) {}
+				diagBanner.className = 'zen-diag-banner is-warn';
+				const icon = el('span', 'zen-diag-icon');
+				icon.append(svgIcon('warn'));
+				const body = el('div', 'zen-diag-body');
+				body.append(
+					el('strong', '', '检测到防火墙已开启硬件流量卸载（Hardware Flow Offload）'),
+					el('p', '', '硬件卸载会使流量绕过内核 TC 采集点，导致设备统计偏低且 P2P 严格模式无法生效。建议在防火墙中关闭硬件卸载（普通软件卸载可兼容）。')
+				);
+				const actions = el('div', 'zen-diag-actions');
+				if (window.L?.url && !/runtime\.html$/i.test(location.pathname)) {
+					const link = el('a', 'cbi-button important', '前往防火墙设置');
+					link.href = L.url('admin', 'network', 'firewall');
+					actions.append(link);
+				}
+				const dismiss = el('button', 'zen-diag-dismiss', '×');
+				dismiss.type = 'button';
+				dismiss.setAttribute('aria-label', '忽略提示');
+				dismiss.addEventListener('click', () => {
+					diagBanner.hidden = true;
+					try { sessionStorage.setItem(DIAG_DISMISS_KEY, '1'); } catch (_e) {}
+				});
+				actions.append(dismiss);
+				diagBanner.replaceChildren(icon, body, actions);
+				diagBanner.hidden = false;
+			} else if (kind === 'offline') {
+				diagBanner.className = 'zen-diag-banner is-error';
+				const icon = el('span', 'zen-diag-icon');
+				icon.append(svgIcon('warn'));
+				const body = el('div', 'zen-diag-body');
+				body.append(
+					el('strong', '', '流量采集服务（zen-trafficd）暂未响应'),
+					el('p', '', '请确认 luci-zen 服务已启用，且固件已安装 kmod-sched-bpf 与 kmod-sched-core。')
+				);
+				const actions = el('div', 'zen-diag-actions');
+				const retryBtn = el('button', 'cbi-button', '重试连接');
+				retryBtn.type = 'button';
+				retryBtn.addEventListener('click', () => { diagBanner.hidden = true; onRetry?.(); });
+				actions.append(retryBtn);
+				diagBanner.replaceChildren(icon, body, actions);
+				diagBanner.hidden = false;
+			} else {
+				diagBanner.hidden = true;
+			}
+		};
+
+		const checkEnvironment = async () => {
+			try {
+				const st = await callStatus();
+				if (!dash.isConnected) return;
+				if (!st || st.running === false) {
+					renderDiagBanner('offline', checkEnvironment);
+					return;
+				}
+				const hasHwOffload = st.hardware_offload_active === true || st.hardware_offload_requested === true || st.offload === 'hardware';
+				renderDiagBanner(hasHwOffload ? 'offload' : 'ok', checkEnvironment);
+			} catch (_e) {
+				if (dash.isConnected) renderDiagBanner('offline', checkEnvironment);
+			}
+		};
+		checkEnvironment();
 
 		return async () => {
 			let hasDayUsage = false;
@@ -483,6 +694,20 @@ return baseclass.extend({
 						const [num, unit] = fmtPktsParts(dropped);
 						p2pNum.textContent = num;
 						p2pUnit.textContent = unit;
+						const p2pDevs = Array.isArray(data.devices) ? data.devices : [];
+						const globalMode = data.global?.mode || 'off';
+						const enforcing = globalMode === 'enforce' || p2pDevs.some(d => d && d.mode === 'enforce');
+						const observing = globalMode === 'observe' || p2pDevs.some(d => d && d.mode === 'observe');
+						if (dropped > 0 || enforcing) {
+							p2pMore.textContent = '查看明细 ›';
+							p2pStat.href = analysisHref;
+						} else if (observing) {
+							p2pMore.textContent = '仅观察中 · 查看明细 ›';
+							p2pStat.href = analysisHref;
+						} else {
+							p2pMore.textContent = '未开启 · 前往设置 ›';
+							p2pStat.href = L.url('admin', 'zen', 'settings') + '?tab=p2p';
+						}
 					}
 				} catch (_e) {}
 			};
@@ -492,7 +717,10 @@ return baseclass.extend({
 			Promise.resolve(model.devicesReady).then(devices => {
 				if (!dash.isConnected) return;
 				if (!devices) {
-					deviceStatus.textContent = '暂时无法读取连接设备。';
+					const errCard = el('div', 'zen-state-card is-error');
+					const iconWrap = el('div', 'zen-state-icon', '!');
+					errCard.append(iconWrap, el('strong', 'zen-state-title', '暂时无法读取连接设备'), el('p', 'zen-state-desc', '请检查流量采集服务状态后刷新重试。'));
+					deviceStatus.replaceWith(errCard);
 					return;
 				}
 				devicesNode = devices;

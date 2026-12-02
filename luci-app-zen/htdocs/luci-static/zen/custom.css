@@ -467,3 +467,160 @@ dialog.zen-dash-disk-dialog::backdrop { background: var(--modal-mask); }
 .zen-dash-interface-totals { display: flex; gap: 24px; padding: 18px 0; }
 .zen-dash-interface-totals .zen-dash-stat { background: transparent; padding: 0; border: 0; }
 .zen-dash-interface-totals .zen-dash-stat .v { font-size: 20px; }
+
+/* Login Polish (Apple iCloud Minimalist parity across Meridian & Apple skins) */
+body.zen-login-page {
+  background: var(--bg-base);
+}
+body.zen-login-page #view {
+  display: block; width: 100%; padding: 0; min-height: 100vh;
+}
+.zen-login-shell {
+  width: 100%; max-width: none; box-sizing: border-box;
+  min-height: 100vh; min-height: 100svh;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 24px 36px 28px;
+  gap: 24px;
+}
+.zen-login-topbar {
+  width: 100%; max-width: 1280px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.zen-login-env-pill {
+  display: inline-flex; align-items: center;
+  padding: 5px 12px; border-radius: 999px;
+  background: var(--bg-panel); border: 1px solid var(--line);
+  font-family: var(--mono); font-size: 11.5px; font-weight: 500;
+  color: var(--text-secondary);
+}
+.zen-login-topbar .zen-header-actions {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.zen-login-topbar .zen-mode-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0;
+  width: 38px; height: 38px; min-height: 38px; min-width: 38px; padding: 0;
+  border-radius: 999px; background: var(--bg-panel); border: 1px solid var(--line);
+  color: var(--text-secondary); box-shadow: var(--shadow-card);
+}
+.zen-login-topbar .zen-mode-toggle .theme-icon {
+  align-items: center; justify-content: center; width: 18px; height: 18px; line-height: 0;
+}
+.zen-login-topbar .zen-mode-toggle .theme-icon-moon { display: inline-flex; }
+:root[data-theme="dark"] .zen-login-topbar .zen-mode-toggle .theme-icon-sun,
+:root[data-darkmode="true"] .zen-login-topbar .zen-mode-toggle .theme-icon-sun { display: inline-flex; }
+:root[data-theme="dark"] .zen-login-topbar .zen-mode-toggle .theme-icon-moon,
+:root[data-darkmode="true"] .zen-login-topbar .zen-mode-toggle .theme-icon-moon { display: none; }
+.zen-login-topbar .zen-mode-label { display: none; }
+.zen-login-topbar .zen-login-theme {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 38px; padding: 6px 14px; border-radius: 999px;
+  background: var(--bg-panel); border: 1px solid var(--line);
+  color: var(--text-secondary); font-size: 12.5px; font-weight: 550;
+  box-shadow: var(--shadow-card);
+}
+.zen-login-topbar :is(.zen-mode-toggle, .zen-login-theme):hover {
+  border-color: var(--accent); color: var(--accent-strong); background: var(--bg-panel);
+}
+body.zen-login-page .zen-login-card {
+  width: 100%; max-width: 440px; margin: auto 0;
+  padding: 38px 36px 28px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-menu);
+}
+:root[data-skin="apple"] body.zen-login-page .zen-login-card,
+:root[data-skin="apple"] .zen-login-topbar :is(.zen-mode-toggle, .zen-login-theme) {
+  box-shadow: none;
+}
+.zen-login-heading {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  margin-bottom: 24px; gap: 10px;
+}
+.zen-login-squircle {
+  display: inline-grid; place-items: center;
+  width: 54px; height: 54px; border-radius: 16px;
+  background: var(--accent-soft); color: var(--accent-strong);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+}
+.zen-login-heading h1 {
+  margin: 2px 0 0; font-size: 22px; line-height: 1.2;
+  letter-spacing: -0.025em; font-weight: 650; color: var(--text);
+}
+.zen-login-host {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: 11.5px; font-weight: 500;
+  padding: 4px 12px; border-radius: 999px; margin: 0;
+  background: var(--bg-nested); border: 1px solid var(--line); color: var(--text-secondary);
+}
+.zen-login-host::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none;
+}
+.zen-login-card .login-form,
+.zen-login-card .cbi-map,
+.zen-login-card .cbi-section,
+.zen-login-card .cbi-section-node {
+  border: 0 !important; padding: 0 !important; margin: 0 !important;
+  background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
+}
+.zen-login-card .cbi-value { margin: 0 0 16px; padding: 0; border: 0; }
+.zen-login-card .cbi-value-title {
+  padding: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary);
+}
+.zen-login-card input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) {
+  min-height: 44px; padding: 10px 14px; border-radius: 11px;
+  background: var(--bg-nested); border: 1px solid var(--line);
+  color: var(--text); font-size: 14.5px; box-shadow: none;
+  transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+.zen-login-card input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus {
+  background: var(--bg-panel); border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring); outline: none;
+}
+.zen-login-password input { padding-right: 46px !important; }
+.zen-login-reveal {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: inline-grid; place-items: center;
+  width: 34px; height: 34px; min-height: 34px; max-width: 34px; padding: 0;
+  border: 0; border-radius: 9px; background: transparent; color: var(--text-muted);
+}
+.zen-login-reveal:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.zen-login-card .alert-message {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 18px; padding: 11px 14px; border-radius: 11px;
+  font-size: 12.5px; line-height: 1.5; font-weight: 500;
+  background: var(--danger-soft); border: 1px solid var(--danger-line); color: var(--danger);
+}
+.zen-login-card .alert-message.warning {
+  background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); color: var(--warn);
+}
+.zen-login-card .zen-login-submit {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 44px; padding: 11px 16px; margin: 6px 0 0;
+  border: 0; border-radius: 11px;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 14.5px; font-weight: 600; box-shadow: none;
+  transition: background-color .15s, transform .12s;
+}
+.zen-login-card .zen-login-submit:hover:not(:disabled) {
+  background: var(--accent-press); color: var(--on-accent);
+}
+.zen-login-card-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line);
+  font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums;
+}
+.zen-login-secure {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.zen-login-footer {
+  margin: 0; font-size: 11.5px; color: var(--text-muted); text-align: center;
+}
+@media (max-width: 480px) {
+  .zen-login-shell { padding: 16px 14px 24px; }
+  .zen-login-card { padding: 28px 22px 22px; border-radius: 22px; }
+  .zen-login-topbar .zen-appearance-label { display: none; }
+  .zen-login-topbar .zen-login-theme { width: 38px; min-height: 38px; padding: 0; justify-content: center; }
+  .zen-login-card input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { font-size: 16px; }
+}

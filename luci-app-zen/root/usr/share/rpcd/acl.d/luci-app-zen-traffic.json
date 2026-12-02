@@ -48,6 +48,7 @@
 				"zen.traffic": [
 					"getDevicePolicy",
 					"getP2pPolicy",
+					"getP2pGlobal",
 					"getP2pDomains"
 				],
 				"zen.device": [
@@ -61,6 +62,7 @@
 					"setHostname",
 					"setDevicePolicy",
 					"setP2pPolicy",
+					"setP2pGlobal",
 					"setP2pDomains"
 				],
 				"zen.device": [

@@ -60,9 +60,18 @@ static __always_inline int p2p_account(struct __sk_buff *skb,const __u8 *mac,int
 {
 	struct mac_key device={}; __builtin_memcpy(device.b,mac,6);
 	struct p2p_policy *policy=bpf_map_lookup_elem(&p2p_policies,&device);
+	if(!policy) {
+		struct mac_key fallback={};
+		policy=bpf_map_lookup_elem(&p2p_policies,&fallback);
+	}
 	if(!policy || !policy->mode) return 1;
 	struct p2p_counters *counts=bpf_map_lookup_elem(&p2p_stats,&device);
-	if(!counts) return 1;
+	if(!counts) {
+		struct p2p_counters zero={};
+		bpf_map_update_elem(&p2p_stats,&device,&zero,BPF_NOEXIST);
+		counts=bpf_map_lookup_elem(&p2p_stats,&device);
+		if(!counts) return 1;
+	}
 	struct p2p_key key={};
 	__u8 remote[16]={};
 	__be16 ports[4]={};

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::net::IpAddr;
 use zen_bpf::p2p::{P2pCounters, P2pPolicy, P2pPrefix};
 const SETTING: &str = "p2p_policies_v1";
+const GLOBAL_SETTING: &str = "p2p_global_v1";
 
 pub fn counters_json(counts: P2pCounters) -> serde_json::Value {
     serde_json::json!({
@@ -91,14 +92,29 @@ struct Request {
     mac: String,
     policy: Policy,
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GlobalRequest {
+    policy: Policy,
+    #[serde(default)]
+    reset_overrides: bool,
+}
 #[derive(Default)]
 pub struct Policies {
+    global: Policy,
     entries: BTreeMap<String, Policy>,
     epoch: u32,
     last_prune: u64,
 }
 impl Policies {
     pub fn load(db: &crate::persistence::Db) -> Result<Self, String> {
+        let global: Policy = match db.setting(GLOBAL_SETTING)? {
+            Some(s) => serde_json::from_str(&s).map_err(|_| "p2p_storage_invalid")?,
+            None => Policy::default(),
+        };
+        if global.runtime(1).is_err() {
+            return Err("p2p_storage_invalid".into());
+        }
         let entries: BTreeMap<String, Policy> = match db.setting(SETTING)? {
             Some(s) => serde_json::from_str(&s).map_err(|_| "p2p_storage_invalid")?,
             None => BTreeMap::new(),
@@ -111,23 +127,42 @@ impl Policies {
             return Err("p2p_storage_invalid".into());
         }
         Ok(Self {
+            global,
             entries,
             epoch: 1,
             last_prune: 0,
         })
     }
+    pub fn global(&self) -> Policy {
+        self.global.clone()
+    }
+    pub fn has_override(&self, mac: &str) -> bool {
+        self.entries.contains_key(mac)
+    }
+    pub fn overrides(&self) -> &BTreeMap<String, Policy> {
+        &self.entries
+    }
     pub fn get(&self, mac: &str) -> Policy {
-        self.entries.get(mac).cloned().unwrap_or_default()
+        self.entries
+            .get(mac)
+            .cloned()
+            .unwrap_or_else(|| self.global.clone())
     }
     pub fn is_active(&self, mac: &str) -> bool {
-        self.entries.get(mac).is_some_and(|policy| policy.mode != Mode::Off)
+        self.get(mac).mode != Mode::Off
     }
     pub fn restore(&mut self, bpf: &mut aya::Ebpf) -> Result<(), String> {
+        zen_bpf::p2p::set_global(bpf, self.global.runtime(self.epoch)?)?;
         for (mac, p) in &self.entries {
-            zen_bpf::p2p::set(
+            let value = if p.mode != Mode::Off || self.global.mode != Mode::Off {
+                Some(p.runtime(self.epoch)?)
+            } else {
+                None
+            };
+            zen_bpf::p2p::set_entry(
                 bpf,
                 crate::daemon::parse_mac(mac).ok_or("invalid_mac")?,
-                p.runtime(self.epoch)?,
+                value,
             )?;
         }
         Ok(())
@@ -145,7 +180,7 @@ impl Policies {
         &mut self,
         input: &str,
         enforceable: bool,
-        mut runtime: impl FnMut(&str, P2pPolicy) -> Result<(), String>,
+        mut runtime: impl FnMut(&str, Option<P2pPolicy>) -> Result<(), String>,
         mut persist: impl FnMut(&str) -> Result<(), String>,
     ) -> Result<Policy, String> {
         if input.len() > 4096 {
@@ -164,28 +199,111 @@ impl Policies {
         let rollback_epoch = self.epoch.checked_add(2).ok_or("p2p_epoch_exhausted")?;
         self.epoch += 1;
         let value = next.runtime(self.epoch)?;
+        let had_override = self.entries.contains_key(&mac);
         let previous = self.get(&mac);
         let mut entries = self.entries.clone();
-        if next.mode == Mode::Off {
+        let next_runtime = if (self.global.mode == Mode::Off && next.mode == Mode::Off)
+            || (self.global.mode != Mode::Off && next == self.global)
+        {
             entries.remove(&mac);
+            None
         } else {
             entries.insert(mac.clone(), next.clone());
-        }
+            Some(value)
+        };
         if entries.len() > 4096 {
             return Err("policy_capacity".into());
         }
         let json = serde_json::to_string(&entries).map_err(|_| "p2p_storage_invalid")?;
-        runtime(&mac, value)?;
+        runtime(&mac, next_runtime)?;
         if persist(&json).is_err() {
             self.epoch = rollback_epoch;
-            runtime(&mac, previous.runtime(self.epoch)?).map_err(|_| "p2p_rollback_failed")?;
+            let rollback_runtime = if had_override {
+                Some(previous.runtime(self.epoch)?)
+            } else {
+                None
+            };
+            runtime(&mac, rollback_runtime).map_err(|_| "p2p_rollback_failed")?;
             return Err("p2p_storage_failed".into());
         }
         self.entries = entries;
         Ok(next)
     }
+    pub fn apply_global(
+        &mut self,
+        input: &str,
+        enforceable: bool,
+        mut runtime_global: impl FnMut(P2pPolicy) -> Result<(), String>,
+        mut runtime_device: impl FnMut(&str, Option<P2pPolicy>) -> Result<(), String>,
+        mut persist: impl FnMut(&str, Option<&str>) -> Result<(), String>,
+    ) -> Result<Policy, String> {
+        if input.len() > 4096 {
+            return Err("invalid_request".into());
+        }
+        let req: GlobalRequest = serde_json::from_str(input).map_err(|_| "invalid_request")?;
+        let next = req.policy;
+        if next.mode != Mode::Off && !enforceable {
+            return Err("p2p_offload_or_interface_unavailable".into());
+        }
+        let rollback_epoch = self.epoch.checked_add(2).ok_or("p2p_epoch_exhausted")?;
+        self.epoch += 1;
+        let next_value = next.runtime(self.epoch)?;
+        let mut next_entries = self.entries.clone();
+        if req.reset_overrides {
+            next_entries.clear();
+        } else if next.mode == Mode::Off {
+            next_entries.retain(|_, p| p.mode != Mode::Off);
+        } else {
+            next_entries.retain(|_, p| p != &next);
+        }
+        let removed: Vec<String> = self
+            .entries
+            .keys()
+            .filter(|mac| !next_entries.contains_key(*mac))
+            .cloned()
+            .collect();
+        let global_json = serde_json::to_string(&next).map_err(|_| "p2p_storage_invalid")?;
+        let entries_json = (next_entries != self.entries)
+            .then(|| serde_json::to_string(&next_entries))
+            .transpose()
+            .map_err(|_| "p2p_storage_invalid")?;
+        runtime_global(next_value)?;
+        for (idx, mac) in removed.iter().enumerate() {
+            if let Err(err) = runtime_device(mac, None) {
+                for prev_mac in &removed[..idx] {
+                    if let Some(prev) = self.entries.get(prev_mac) {
+                        if let Ok(rt) = prev.runtime(self.epoch) {
+                            let _ = runtime_device(prev_mac, Some(rt));
+                        }
+                    }
+                }
+                if let Ok(prev_global) = self.global.runtime(self.epoch) {
+                    let _ = runtime_global(prev_global);
+                }
+                return Err(err);
+            }
+        }
+        if persist(&global_json, entries_json.as_deref()).is_err() {
+            self.epoch = rollback_epoch;
+            let prev_global = self.global.runtime(self.epoch)?;
+            runtime_global(prev_global).map_err(|_| "p2p_rollback_failed")?;
+            for mac in &removed {
+                if let Some(prev) = self.entries.get(mac) {
+                    let rt = prev.runtime(self.epoch)?;
+                    runtime_device(mac, Some(rt)).map_err(|_| "p2p_rollback_failed")?;
+                }
+            }
+            return Err("p2p_storage_failed".into());
+        }
+        self.global = next.clone();
+        self.entries = next_entries;
+        Ok(next)
+    }
     pub fn save_key() -> &'static str {
         SETTING
+    }
+    pub fn global_save_key() -> &'static str {
+        GLOBAL_SETTING
     }
 }
 
@@ -221,6 +339,7 @@ mod tests {
                 OBSERVE,
                 true,
                 |_, p| {
+                    let p = p.unwrap();
                     assert_eq!(p.mode, 1);
                     assert_eq!(p.bypass_count, 2);
                     Ok(())
@@ -241,7 +360,7 @@ mod tests {
                 &off,
                 false,
                 |_, p| {
-                    assert_eq!(p.mode, 0);
+                    assert!(p.is_none());
                     Ok(())
                 },
                 |s| db.save_setting(SETTING, s),
@@ -261,7 +380,9 @@ mod tests {
                 OBSERVE,
                 true,
                 |_, p| {
-                    runtime.borrow_mut().push((p.mode, p.epoch));
+                    runtime
+                        .borrow_mut()
+                        .push(p.map(|v| (v.mode, v.epoch)));
                     Ok(())
                 },
                 |_| Err("disk_full".into())
@@ -269,15 +390,91 @@ mod tests {
             Err("p2p_storage_failed".into())
         );
         let applied = runtime.borrow();
-        assert_eq!(applied[0].0, 1);
-        assert_eq!(applied[1].0, 0);
-        assert_ne!(applied[0].1, applied[1].1);
+        assert_eq!(applied[0].unwrap().0, 1);
+        assert!(applied[1].is_none());
         assert_eq!(policies.get("02:00:00:00:00:01").mode, Mode::Off);
         assert!(
             policies
                 .apply(OBSERVE, true, |_, _| Err("kernel".into()), |_| panic!())
                 .is_err()
         );
+    }
+    #[test]
+    fn global_policy_supports_per_device_off_override_and_reset() {
+        let db = crate::persistence::Db::open(":memory:").unwrap();
+        let mut policies = Policies::load(&db).unwrap();
+        assert_eq!(policies.global().mode, Mode::Off);
+        let enable_global =
+            r#"{"policy":{"mode":"enforce","idle_seconds":120,"bypass":[]}}"#;
+        policies
+            .apply_global(
+                enable_global,
+                true,
+                |p| {
+                    assert_eq!(p.mode, 2);
+                    Ok(())
+                },
+                |_, _| panic!(),
+                |g, e| {
+                    db.save_setting(GLOBAL_SETTING, g)?;
+                    if let Some(entries) = e {
+                        db.save_setting(SETTING, entries)?;
+                    }
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(policies.get("02:00:00:00:00:aa").mode, Mode::Enforce);
+        assert!(!policies.has_override("02:00:00:00:00:aa"));
+
+        let opt_out = r#"{"mac":"02:00:00:00:00:01","policy":{"mode":"off","idle_seconds":120,"bypass":[]}}"#;
+        policies
+            .apply(
+                opt_out,
+                true,
+                |_, p| {
+                    assert_eq!(p.unwrap().mode, 0);
+                    Ok(())
+                },
+                |s| db.save_setting(SETTING, s),
+            )
+            .unwrap();
+        assert!(policies.has_override("02:00:00:00:00:01"));
+        assert_eq!(policies.get("02:00:00:00:00:01").mode, Mode::Off);
+        assert_eq!(policies.get("02:00:00:00:00:aa").mode, Mode::Enforce);
+
+        let reloaded = Policies::load(&db).unwrap();
+        assert_eq!(reloaded.global().mode, Mode::Enforce);
+        assert_eq!(reloaded.get("02:00:00:00:00:01").mode, Mode::Off);
+        assert_eq!(reloaded.get("02:00:00:00:00:aa").mode, Mode::Enforce);
+
+        let reset_global = r#"{"policy":{"mode":"observe","idle_seconds":180,"bypass":[]},"reset_overrides":true}"#;
+        let removed = RefCell::new(Vec::new());
+        policies
+            .apply_global(
+                reset_global,
+                true,
+                |p| {
+                    assert_eq!(p.mode, 1);
+                    Ok(())
+                },
+                |mac, p| {
+                    assert!(p.is_none());
+                    removed.borrow_mut().push(mac.to_owned());
+                    Ok(())
+                },
+                |g, e| {
+                    db.save_setting(GLOBAL_SETTING, g)?;
+                    if let Some(entries) = e {
+                        db.save_setting(SETTING, entries)?;
+                    }
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(*removed.borrow(), vec!["02:00:00:00:00:01".to_owned()]);
+        assert!(!policies.has_override("02:00:00:00:00:01"));
+        assert_eq!(policies.get("02:00:00:00:00:01").mode, Mode::Observe);
     }
     #[test]
     fn malformed_requests_never_reach_the_kernel() {

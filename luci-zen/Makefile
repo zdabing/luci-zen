@@ -17,7 +17,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-zen
 PKG_VERSION:=0.2.6
-PKG_RELEASE:=8
+PKG_RELEASE:=9
 PKG_MAINTAINER:=luci-zen maintainers
 PKG_LICENSE:=GPL-2.0 LGPL-3.0-or-later MIT
 PKG_LICENSE_FILES:=LICENSE appid/LICENSE.LGPL-3.0 appid/LICENSE.GPL-3.0 rules/LICENSE-MIT
@@ -137,6 +137,10 @@ define Package/luci-zen/install
 
 	# 数据目录（SQLite db 默认路径；rootfs 只读时由用户经 UCI 改 db_path）
 	$(INSTALL_DIR) $(1)/etc/zen-traffic
+
+	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
+	$(INSTALL_DATA) ./files/lib/upgrade/keep.d/luci-zen \
+		$(1)/lib/upgrade/keep.d/luci-zen
 endef
 
 define Package/luci-zen/postinst

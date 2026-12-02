@@ -372,7 +372,8 @@ return baseclass.extend({
 		rows.forEach((row, index) => {
 			const x = left + index * slot, barX = x + (slot - barsWidth) / 2;
 			const dl = height(row.download), ul = height(row.upload), blocked = blockedPackets(row);
-			const group = svg('g', { class: 'zen-timeline-slot' + (row.in_progress ? ' is-current' : '') + (!row.available ? ' is-unavailable' : ''),
+			const isCurrent = !isMultiDay && row.in_progress;
+			const group = svg('g', { class: 'zen-timeline-slot' + (isCurrent ? ' is-current' : '') + (!row.available ? ' is-unavailable' : ''),
 				role: 'button', tabindex: '0', 'aria-pressed': 'false', 'aria-label': describe(row) });
 			group.appendChild(svg('rect', { x: x + 1, y: top, width: slot - 2, height: plotH, rx: 4, class: 'zen-timeline-hit' }));
 			group.appendChild(svg('rect', { x: barX, y: H - bottom - dl, width, height: dl, class: 'zen-tf-bar-dl' }));
@@ -381,6 +382,12 @@ return baseclass.extend({
 				const packetHeight = blocked / (4 * packetStep) * plotH;
 				group.appendChild(svg('rect', { x: barX + width + gap, y: H - bottom - packetHeight,
 					width, height: packetHeight, rx: 2, class: 'zen-timeline-block-bar', 'aria-hidden': 'true' }));
+			}
+			if (isCurrent) {
+				const pillW = Math.min(34, Math.max(24, slot - 2));
+				const pillX = x + (slot - pillW) / 2;
+				group.appendChild(svg('rect', { x: pillX, y: Math.max(2, top - 16), width: pillW, height: 15, rx: 7.5, class: 'zen-timeline-now-pill', 'aria-hidden': 'true' }));
+				group.appendChild(svg('text', { x: x + slot / 2, y: Math.max(12, top - 5), 'text-anchor': 'middle', class: 'zen-timeline-now-text', 'aria-hidden': 'true' }, '当前'));
 			}
 			group.appendChild(svg('title', {}, describe(row)));
 			for (const event of ['pointermove', 'focus']) group.addEventListener(event, ev => preview(index, ev, false));
@@ -404,9 +411,11 @@ return baseclass.extend({
 		};
 		chart.addEventListener('pointerleave', restoreReadout);
 		chart.addEventListener('focusout', ev => { if (!chart.contains(ev.relatedTarget)) restoreReadout(); });
+		const hasCurrentNow = !isMultiDay && rows.some(r => r.in_progress);
 		const legend = E('div', { class: 'zen-tf-legend' }, [
 			E('span', { class: 'zen-tf-ul' }, _('Upload')), E('span', { class: 'zen-tf-dl' }, _('Download')),
-			...(showPacketAxis ? [E('span', { class: 'zen-timeline-block-legend' }, _('P2P blocked'))] : [])
+			...(showPacketAxis ? [E('span', { class: 'zen-timeline-block-legend' }, _('P2P blocked'))] : []),
+			...(hasCurrentNow ? [E('span', { class: 'zen-timeline-now-legend' }, '当前进行中')] : [])
 		]);
 		this.body.replaceChildren(frame, legend, E('p', { class: 'zen-app-muted zen-timeline-scroll-hint' }, _('Swipe horizontally to view all hours.')), readout);
 		syncPinned();

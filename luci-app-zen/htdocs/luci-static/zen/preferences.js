@@ -19,7 +19,7 @@
 	let modal, returnFocus;
 	const forms = new Set();
 	const ACCENTS = [
-		['blue', 'Aurora Blue', '#2563eb', '#3b82f6'],
+		['blue', 'Aurora Blue', '#0071e3', '#3b82f6'],
 		['teal', 'Emerald Teal', '#0d9488', '#14b8a6'],
 		['indigo', 'Indigo', '#4f46e5', '#6366f1'],
 		['ink', 'Minimal Ink', '#18181b', '#e4e4e7'],
@@ -72,14 +72,20 @@
 	}
 	function sync() {
 		const isDark = root.dataset.theme === 'dark';
+		const modeNames = { auto: 'Follow system', light: 'Light mode', dark: 'Dark mode' };
+		const activeAccent = ACCENTS.find(a => a[0] === state.accent) || ACCENTS[0];
 		for (const form of forms) {
 			for (const button of form.querySelectorAll('[data-pref-group]')) {
 				const chosen = state[button.dataset.prefGroup] === button.dataset.prefValue;
 				button.setAttribute('aria-pressed', String(chosen));
 			}
-			for (const dot of form.querySelectorAll('.zen-accent-dot[data-light-color]')) {
+			for (const dot of form.querySelectorAll('.zen-accent-dot[data-light-color], .zen-accent-circle[data-light-color]')) {
 				dot.style.backgroundColor = isDark ? dot.dataset.darkColor : dot.dataset.lightColor;
 			}
+			const modeCur = form.querySelector('.zen-mode-current');
+			if (modeCur) modeCur.textContent = tr(modeNames[state.mode] || 'Follow system');
+			const accentSub = form.querySelector('.zen-accent-selected');
+			if (accentSub) accentSub.textContent = tr(activeAccent[1]);
 			const note = form.querySelector('.zen-pref-save-note');
 			if (note) { note.textContent = tr(status()); note.classList.toggle('is-error', failure); }
 			const retryButton = form.querySelector('.zen-pref-retry');
@@ -154,53 +160,72 @@
 		if (text != null) el.textContent = tr(text);
 		return el;
 	}
-	function choices(group, title, options) {
-		const isMode = group === 'mode';
-		const wrap = node('div', 'zen-pref-group' + (isMode ? ' wide' : ''));
-		wrap.appendChild(node('div', 'zen-pref-label', title));
-		const list = node('div', 'zen-pref-options zen-pref-' + group);
-		list.setAttribute('role', 'group');
-		list.setAttribute('aria-label', tr(title));
+	function checkSvg(size = 13) {
+		const ns = 'http://www.w3.org/2000/svg';
+		const svg = document.createElementNS(ns, 'svg');
+		svg.setAttribute('viewBox', '0 0 16 16');
+		svg.setAttribute('width', String(size));
+		svg.setAttribute('height', String(size));
+		svg.setAttribute('fill', 'none');
+		svg.setAttribute('stroke', 'currentColor');
+		svg.setAttribute('stroke-width', '2.4');
+		svg.setAttribute('stroke-linecap', 'round');
+		svg.setAttribute('stroke-linejoin', 'round');
+		svg.setAttribute('aria-hidden', 'true');
+		const p = document.createElementNS(ns, 'path');
+		p.setAttribute('d', 'm3.5 8.5 3 3 6-6.5');
+		svg.appendChild(p);
+		return svg;
+	}
+	function modeRowChoices() {
+		const row = segmentedRow('mode', 'Display mode', 'Follow system', [['light', 'Light mode'], ['dark', 'Dark mode'], ['auto', 'Follow system']]);
+		const sub = row.querySelector('.zen-pref-row-sub');
+		if (sub) sub.classList.add('zen-mode-current');
+		return row;
+	}
+	function segmentedRow(group, title, subtitle, options) {
+		const row = node('div', 'zen-pref-row-card');
+		const info = node('div', 'zen-pref-row-info');
+		info.append(node('div', 'zen-pref-row-title', title), node('div', 'zen-pref-row-sub', subtitle));
+		const seg = node('div', 'zen-pref-options zen-pref-seg zen-pref-' + group);
+		seg.setAttribute('role', 'group');
+		seg.setAttribute('aria-label', tr(title));
 		for (const [value, label] of options) {
-			const button = node('button', 'zen-pref-choice' + (isMode ? ' zen-mode-btn' : ' zen-style-card'));
+			const button = node('button', 'zen-pref-choice zen-seg-btn');
 			button.type = 'button';
 			button.dataset.prefGroup = group;
 			button.dataset.prefValue = value;
-			if (!isMode) {
-				const mark = node('span', 'zen-pref-mark');
-				mark.setAttribute('aria-hidden', 'true');
-				button.append(mark);
-			}
 			button.append(node('span', 'zen-pref-text', label));
 			button.addEventListener('click', () => set({ [group]: value }));
-			list.appendChild(button);
+			seg.appendChild(button);
 		}
-		wrap.appendChild(list);
-		return wrap;
+		row.append(info, seg);
+		return row;
 	}
 	function accentChoices() {
-		const wrap = node('div', 'zen-pref-group wide');
-		wrap.appendChild(node('div', 'zen-pref-label', 'Accent color'));
-		const list = node('div', 'zen-pref-options zen-pref-accent zen-accent-grid');
+		const row = node('div', 'zen-pref-row-card zen-accent-row');
+		const info = node('div', 'zen-pref-row-info');
+		info.append(node('div', 'zen-pref-row-title', 'Accent color'), node('div', 'zen-pref-row-sub zen-accent-selected', tr('Aurora Blue')));
+		const list = node('div', 'zen-pref-options zen-pref-accent zen-accent-circles');
 		list.setAttribute('role', 'group');
 		list.setAttribute('aria-label', tr('Accent color'));
 		const isDark = root.dataset.theme === 'dark';
 		for (const [value, label, lightHex, darkHex] of ACCENTS) {
-			const button = node('button', 'zen-pref-choice zen-accent-btn');
+			const button = node('button', 'zen-pref-choice zen-accent-circle');
 			button.type = 'button';
 			button.dataset.prefGroup = 'accent';
 			button.dataset.prefValue = value;
-			const dot = node('span', 'zen-accent-dot');
-			dot.setAttribute('aria-hidden', 'true');
-			dot.dataset.lightColor = lightHex;
-			dot.dataset.darkColor = darkHex;
-			dot.style.backgroundColor = isDark ? darkHex : lightHex;
-			button.append(dot, node('span', 'zen-accent-label', label));
+			button.dataset.lightColor = lightHex;
+			button.dataset.darkColor = darkHex;
+			button.style.backgroundColor = isDark ? darkHex : lightHex;
+			button.setAttribute('aria-label', tr(label));
+			button.title = tr(label);
+			button.appendChild(checkSvg(14));
 			button.addEventListener('click', () => set({ accent: value }));
 			list.appendChild(button);
 		}
-		wrap.appendChild(list);
-		return wrap;
+		row.append(info, list);
+		return row;
 	}
 	function render(options) {
 		const inDialog = !!(options && options.inDialog);
@@ -209,10 +234,10 @@
 		intro.append(node('span', 'zen-pref-eyebrow', 'Theme settings'), node('h2', '', 'A quieter view of your network.'), node('p', '', 'Changes apply immediately.'));
 		const controls = node('div', 'zen-pref-controls');
 		controls.append(
-			choices('skin', 'Visual theme', [['meridian', 'Meridian'], ['apple', 'Apple']]),
-			choices('layout', 'Navigation layout', [['sidebar', 'Left navigation'], ['top', 'Top navigation']]),
-			choices('mode', 'Display mode', [['auto', 'Follow system'], ['light', 'Light mode'], ['dark', 'Dark mode']]),
-			accentChoices()
+			modeRowChoices(),
+			accentChoices(),
+			segmentedRow('skin', 'Visual theme', 'Snow-white canvas, pure white cards and soft elevation.', [['meridian', 'Meridian'], ['apple', 'Apple']]),
+			segmentedRow('layout', 'Navigation layout', 'Keep pages within reach in the sidebar.', [['sidebar', 'Left navigation'], ['top', 'Top navigation']])
 		);
 		if (inDialog) {
 			form.append(controls);

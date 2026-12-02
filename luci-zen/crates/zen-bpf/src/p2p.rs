@@ -74,31 +74,42 @@ unsafe impl Pod for P2pCounters {}
 unsafe impl Pod for EndpointKey {}
 unsafe impl Pod for Endpoint {}
 
-pub fn set(bpf: &mut Ebpf, mac: MacKey, value: P2pPolicy) -> Result<(), String> {
-    // Allocate counters before exposing a policy to the packet path.
-    let mut stats: HashMap<_, MacKey, P2pCounters> =
-        HashMap::try_from(bpf.map_mut("p2p_stats").ok_or("p2p_unavailable")?)
-            .map_err(|_| "p2p_unavailable")?;
-    match stats.get(&mac, 0) {
-        Ok(_) => {}
-        Err(MapError::KeyNotFound) => stats
-            .insert(mac, P2pCounters::default(), 1)
-            .map_err(|_| "p2p_apply_failed")?,
-        Err(_) => return Err("p2p_apply_failed".into()),
+pub const GLOBAL_MAC: MacKey = MacKey { b: [0; 6] };
+
+pub fn set_entry(bpf: &mut Ebpf, mac: MacKey, value: Option<P2pPolicy>) -> Result<(), String> {
+    if mac != GLOBAL_MAC && value.is_some_and(|v| v.mode != 0) {
+        // Allocate counters before exposing an active policy to the packet path.
+        let mut stats: HashMap<_, MacKey, P2pCounters> =
+            HashMap::try_from(bpf.map_mut("p2p_stats").ok_or("p2p_unavailable")?)
+                .map_err(|_| "p2p_unavailable")?;
+        match stats.get(&mac, 0) {
+            Ok(_) => {}
+            Err(MapError::KeyNotFound) => stats
+                .insert(mac, P2pCounters::default(), 1)
+                .map_err(|_| "p2p_apply_failed")?,
+            Err(_) => return Err("p2p_apply_failed".into()),
+        }
     }
     let mut policies: HashMap<_, MacKey, P2pPolicy> =
         HashMap::try_from(bpf.map_mut("p2p_policies").ok_or("p2p_unavailable")?)
             .map_err(|_| "p2p_unavailable")?;
-    if value.mode == 0 {
-        match policies.remove(&mac) {
+    match value {
+        None => match policies.remove(&mac) {
             Ok(()) | Err(MapError::KeyNotFound) => Ok(()),
             Err(_) => Err("p2p_apply_failed".into()),
-        }
-    } else {
-        policies
-            .insert(mac, value, 0)
-            .map_err(|_| "p2p_apply_failed".into())
+        },
+        Some(v) => policies
+            .insert(mac, v, 0)
+            .map_err(|_| "p2p_apply_failed".into()),
     }
+}
+
+pub fn set(bpf: &mut Ebpf, mac: MacKey, value: P2pPolicy) -> Result<(), String> {
+    set_entry(bpf, mac, (value.mode != 0).then_some(value))
+}
+
+pub fn set_global(bpf: &mut Ebpf, value: P2pPolicy) -> Result<(), String> {
+    set_entry(bpf, GLOBAL_MAC, (value.mode != 0).then_some(value))
 }
 fn counter_map(map: &Map) -> Result<HashMap<&MapData, MacKey, P2pCounters>, String> {
     HashMap::try_from(map).map_err(|_| "p2p_unavailable".into())

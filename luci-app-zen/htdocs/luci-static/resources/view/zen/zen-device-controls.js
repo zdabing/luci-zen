@@ -2,6 +2,7 @@
 'require baseclass';
 'require rpc';
 'require view.zen.zen-format as fmt';
+'require view.zen.zen-identity as identity';
 'require view.zen.zen-p2p-controls as p2pControls';
 const calls={
  rename:rpc.declare({object:'zen.traffic',method:'setHostname',params:['mac','host'],reject:true}),
@@ -39,8 +40,37 @@ async function usageSummary(mac){
 }
 
  const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=text;return node;};
+ const ACT_ICONS={
+  rename:['M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7','M18.4 2.6a2.1 2.1 0 1 1 3 3L12 15l-4 1 1-4 9.4-9.4Z'],
+  limit:['M13 2 3 14h9l-1 8 10-12h-9l1-8Z'],
+  ip:['M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z','M12 10m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0'],
+  block:['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z','M5 5l14 14']
+ };
+ function actIcon(key){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','14');svg.setAttribute('height','14');
+  svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');
+  svg.setAttribute('stroke-width','1.9');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+  svg.setAttribute('aria-hidden','true');
+  for(const d of (ACT_ICONS[key]||ACT_ICONS.rename)){const p=document.createElementNS(ns,'path');p.setAttribute('d',d);svg.append(p);}
+  return svg;
+ }
+ let prefetchBound=false,lastPrefetchRow=null;
+ function bindRowPrefetch(){
+  if(prefetchBound)return;prefetchBound=true;
+  const trigger=ev=>{
+   const row=ev.target?.closest?.('.zen-dash-dev-row[data-mac]');
+   if(!row||row===lastPrefetchRow)return;
+   lastPrefetchRow=row;
+   const mac=row.dataset.mac||'';
+   if(mac)p2pControls.prefetch?.(mac);
+  };
+  document.addEventListener('pointerover',trigger,{passive:true});
+  document.addEventListener('focusin',trigger,{passive:true});
+ }
  function install(owner,options={}){
   owner.zenControlOptions={...owner.zenControlOptions,...options};
+  bindRowPrefetch();
   if(owner.zenControlsInstalled)return;owner.zenControlsInstalled=true;
   const original=owner.openDetail;
   owner.openDetail=function(entry){
@@ -52,13 +82,19 @@ async function usageSummary(mac){
    const subtitle=dialog.querySelector('.zen-drawer-subtitle');
    const actions=el('div','rf-detail-actions');actions.setAttribute('aria-label',_('Device actions'));
    const buttons=new Map();
+   const tipMap={rename:'重命名设备',limit:'设置上传/下载限速',ip:'绑定固定 IP 地址',block:'拉黑（禁止联网）'};
    for(const [key,label]of [['rename',_('Rename')],['limit',_('Rate limit')],['ip',_('Reserve IP')],['block',_('Block')]]){
-    const button=el('button',key==='block'?'rf-detail-danger':'',label);button.type='button';button.disabled=true;button.dataset.deviceAction=key;button.setAttribute('aria-expanded','false');actions.append(button);buttons.set(key,button);
+    const button=el('button',key==='block'?'rf-detail-danger':'');button.type='button';button.disabled=true;button.dataset.deviceAction=key;button.setAttribute('aria-expanded','false');
+    button.setAttribute('aria-label',tipMap[key]||label);button.dataset.tip=tipMap[key]||label;
+    button.append(actIcon(key),el('span','rf-act-label',label));
+    actions.append(button);buttons.set(key,button);
    }
    const policy=el('div','rf-detail-policy'),editor=el('section','rf-detail-editor');editor.hidden=true;editor.id='rf-device-editor';
    for(const button of buttons.values())button.setAttribute('aria-controls',editor.id);
    const message=el('p','rf-detail-message');message.setAttribute('role','status');message.hidden=true;
-   const usage=el('section','rf-detail-usage'),usageHead=el('div','rf-detail-section-head');usageHead.append(el('h3','',_('Internet usage by device')));
+   const usage=el('section','rf-detail-usage'),usageHead=el('div','rf-detail-section-head'),usageTitleWrap=el('div','rf-detail-title-wrap');
+   usageTitleWrap.append(el('h3','',_('Internet usage by device')),el('span','rf-detail-ebpf-pill','eBPF'));
+   usageHead.append(usageTitleWrap);
    const history=footer.querySelector('a');if(history){history.className='rf-detail-history';history.textContent=_('History analysis ↗');usageHead.append(history);}
    const makeUsageCol=labelText=>{
     const col=el('div','rf-detail-usage-col'),lbl=el('span','rf-detail-usage-label',labelText),tot=el('strong','rf-detail-total','—'),dirs=el('div','rf-detail-usage-directions');
@@ -72,12 +108,26 @@ async function usageSummary(mac){
    const rates=body.querySelector('.zen-device-live'),facts=body.querySelector('.zen-device-facts');
    const rateNodes=new Map([...rates.querySelectorAll('[data-rate]')].map(node=>[node.dataset.rate,node]));
    rates.classList.add('rf-detail-rate-table');rates.replaceChildren(el('span','rf-detail-table-label',_('Current speed')),el('span','rf-up',_('↑ Upload')),el('span','rf-down',_('↓ Download')));
-   for(const [label,up,down]of [[_('Internet'),'wan_tx_r','wan_rx_r'],[_('LAN'),'lan_tx_r','lan_rx_r']])rates.append(el('span','rf-detail-table-label',label),rateNodes.get(up),rateNodes.get(down));
+   for(const [tag,cls,label,up,down]of [['WAN','is-wan',_('Internet'),'wan_tx_r','wan_rx_r'],['LAN','is-lan',_('LAN'),'lan_tx_r','lan_rx_r']]){
+    const lblCell=el('span','rf-detail-table-label rf-scope-cell');
+    lblCell.append(el('span','rf-scope-tag '+cls,tag),document.createTextNode(label));
+    rates.append(lblCell,rateNodes.get(up),rateNodes.get(down));
+   }
    facts.classList.add('rf-detail-facts');
    const info=el('section','rf-detail-info');info.append(el('h3','',_('Connection details')),facts);
    const columns=el('div','rf-detail-columns'),leftCol=el('div','rf-detail-col-left'),rightCol=el('div','rf-detail-col-right');
    leftCol.append(usage,rates,info);columns.append(leftCol,rightCol);
-   const heading=dialog.querySelector('.zen-drawer-heading'),closeBtn=heading?.querySelector('.zen-drawer-close');
+   const heading=dialog.querySelector('.zen-drawer-heading'),closeBtn=heading?.querySelector('.zen-drawer-close'),titleBox=heading?.querySelector('div:first-child');
+   if(titleBox){
+    const infoObj=identity.identify(device);
+    const avatar=el('span','rf-detail-avatar zen-dash-dev-icon');
+    avatar.dataset.deviceType=infoObj.type;
+    avatar.append(identity.glyph(infoObj,20));
+    const headId=el('div','rf-detail-identity');
+    titleBox.before(headId);
+    headId.append(avatar,titleBox);
+   }
+   if(closeBtn){closeBtn.dataset.tip='关闭弹窗';closeBtn.setAttribute('aria-label','关闭弹窗');}
    if(heading&&closeBtn)heading.insertBefore(actions,closeBtn);
    else if(heading)heading.append(actions);
    body.replaceChildren(policy,editor,message,columns);
@@ -90,22 +140,41 @@ async function usageSummary(mac){
     const badge=el('span','rf-status-badge '+(device.online?'is-online':'is-offline'));
     badge.append(el('i','rf-status-dot'),el('span','rf-status-text',device.online?_('Online'):_('Offline')));
     const medium=device.conn==='wifi'?_('Wi-Fi')+(device.band?' · '+device.band:''):device.conn==='wired'?_('Wired'):device.conn||'';
-    const parts=[badge];if(medium)parts.push(document.createTextNode(' '+medium));if(device.ip4)parts.push(document.createTextNode(' · '+device.ip4));
+    const parts=[badge];if(medium)parts.push(el('span','rf-sub-chip',medium));
+    const idStr=[device.ip4,device.mac].filter(Boolean).join(' · ');
+    if(idStr)parts.push(el('span','rf-sub-mono',idStr));
     subtitle.replaceChildren(...parts);
     policy.replaceChildren();
     if(state.limit)policy.append(el('span','',_('Limit ↑ ')+(state.limit.upload||_('Unlimited'))+' / ↓ '+(state.limit.download||_('Unlimited'))+' Mbps'));
     if(state.fixedIP)policy.append(el('span','',_('Fixed IP ')+state.fixedIP));
     if(state.blocked)policy.append(el('span','rf-detail-danger',_('Blocked')));
     policy.hidden=!policy.children.length;
-    buttons.get('block').textContent=state.blocked?_('Unblock'):_('Block');
-    buttons.get('ip').textContent=state.fixedIP?_('Fixed IP'):_('Reserve IP');
-    buttons.get('limit').classList.toggle('rf-detail-action-set',!!state.limit);
-    buttons.get('ip').classList.toggle('rf-detail-action-set',!!state.fixedIP);
+    const blockTxt=state.blocked?_('Unblock'):_('Block');
+    const ipTxt=state.fixedIP?_('Fixed IP'):_('Reserve IP');
+    const blockTip=state.blocked?'解除拉黑（恢复联网）':'拉黑（禁止联网）';
+    const ipTip=state.fixedIP?('已绑定固定 IP：'+state.fixedIP+'（点击修改）'):'绑定固定 IP 地址';
+    const limitTip=state.limit?('当前限速（点击调整）'):'设置上传/下载限速';
+    const blockBtn=buttons.get('block'),ipBtn=buttons.get('ip'),limitBtn=buttons.get('limit'),renameBtn=buttons.get('rename');
+    const blockLbl=blockBtn.querySelector('.rf-act-label');if(blockLbl)blockLbl.textContent=blockTxt;
+    const ipLbl=ipBtn.querySelector('.rf-act-label');if(ipLbl)ipLbl.textContent=ipTxt;
+    renameBtn.dataset.tip='重命名设备';renameBtn.setAttribute('aria-label','重命名设备');
+    limitBtn.dataset.tip=limitTip;limitBtn.setAttribute('aria-label',limitTip);
+    ipBtn.dataset.tip=ipTip;ipBtn.setAttribute('aria-label',ipTip);
+    blockBtn.dataset.tip=blockTip;blockBtn.setAttribute('aria-label',blockTip);
+    limitBtn.classList.toggle('rf-detail-action-set',!!state.limit);
+    ipBtn.classList.toggle('rf-detail-action-set',!!state.fixedIP);
    }
    function closeEditor(){editor.hidden=true;editor.replaceChildren();for(const button of buttons.values())button.setAttribute('aria-expanded','false');}
    function notify(text){message.hidden=false;message.textContent=text;}
    function applyPolicy(value){state.blocked=!!value.blocked;state.limit=value.upload_kbps||value.download_kbps?{upload:value.upload_kbps/1000||'',download:value.download_kbps/1000||''}:null;}
-   function availability(){for(const [key,button]of buttons){button.disabled=saving||!allowed.get(key)||!ready.get(key);button.title=allowed.get(key)?'':_('Device management permission is required.');}}
+   function availability(){
+    for(const [key,button]of buttons){
+     const can=!!allowed.get(key);
+     button.disabled=saving||!can||!ready.get(key);
+     if(!can&&ready.get(key))button.dataset.tip=_('Device management permission is required.');
+    }
+    sync();
+   }
    function busy(value){saving=value;for(const input of editor.querySelectorAll('input,button'))input.disabled=value;availability();}
    async function run(operation,success,error){
     if(saving)return;busy(true);

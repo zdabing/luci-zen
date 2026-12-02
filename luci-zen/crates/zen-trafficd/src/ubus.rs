@@ -40,7 +40,7 @@ const fn cs(s: &'static [u8]) -> *const c_char {
 // ubus 方法表
 // ---------------------------------------------------------------------------
 
-static METHODS: [ubus::ubus_method; 34] = [
+static METHODS: [ubus::ubus_method; 36] = [
     m(b"getStatus\0", handle_get_status),
     m(b"getDevices\0", handle_get_devices),
     m(b"getTotal\0", handle_get_total),
@@ -71,6 +71,8 @@ static METHODS: [ubus::ubus_method; 34] = [
     m(b"setDevicePolicy\0", handle_set_device_policy),
     m(b"getP2pPolicy\0", handle_get_p2p_policy),
     m(b"setP2pPolicy\0", handle_set_p2p_policy),
+    m(b"getP2pGlobal\0", handle_get_p2p_global),
+    m(b"setP2pGlobal\0", handle_set_p2p_global),
     m(b"getP2pDomains\0", handle_get_p2p_domains),
     m(b"setP2pDomains\0", handle_set_p2p_domains),
     m(b"resetDevice\0", handle_reset_device),
@@ -154,7 +156,7 @@ unsafe extern "C" fn handle_get_p2p_policy(ctx:*mut ubus::ubus_context,_obj:*mut
             eprintln!("[zen-trafficd] P2P daily history: {error}");
             None
         });
-        Ok::<_,String>(serde_json::json!({"ok":true,"policy":d.p2p.get(&mac),"enforceable":p2p_enforceable(d),
+        Ok::<_,String>(serde_json::json!({"ok":true,"policy":d.p2p.get(&mac),"inherited":!d.p2p.has_override(&mac),"global":d.p2p.global(),"enforceable":p2p_enforceable(d),
             "stats":crate::p2p::counters_json(counts),"today_stats":today.map(crate::p2p::counters_json),
             "scope":"udp_ipv4_ipv6_base_headers","endpoint_capacity":16384}))
     }) {
@@ -173,10 +175,54 @@ unsafe extern "C" fn handle_set_p2p_policy(ctx:*mut ubus::ubus_context,_obj:*mut
         d.offload=crate::offload::Status::detect();
         let enforceable=p2p_enforceable(d);let bpf=&mut d.bpf;let db=&d.db;
         d.p2p.apply(input,enforceable,
-            |mac,p|zen_bpf::p2p::set(bpf,parse_mac(mac).ok_or("invalid_mac")?,p),
+            |mac,p|zen_bpf::p2p::set_entry(bpf,parse_mac(mac).ok_or("invalid_mac")?,p),
             |json|db.save_setting(crate::p2p::Policies::save_key(),json))
     }) {
         Some(Ok(policy))=>send_json(ctx,req,serde_json::json!({"ok":true,"policy":policy})),
+        Some(Err(error))=>send_json(ctx,req,serde_json::json!({"ok":false,"error":error})),
+        None=>ubus::UBUS_STATUS_NOT_SUPPORTED,
+    }
+}
+
+unsafe extern "C" fn handle_get_p2p_global(ctx:*mut ubus::ubus_context,_obj:*mut ubus::ubus_object,
+    req:*mut ubus::ubus_request_data,_method:*const c_char,msg:*mut ubus::blob_attr)->c_int {
+    if !dpi_fields(msg).is_empty(){return ubus::UBUS_STATUS_INVALID_ARGUMENT;}
+    match with_daemon(|d| {
+        d.offload=crate::offload::Status::detect();
+        serde_json::json!({
+            "ok":true,
+            "policy":d.p2p.global(),
+            "enforceable":p2p_enforceable(d),
+            "overrides":d.p2p.overrides(),
+            "override_count":d.p2p.overrides().len(),
+        })
+    }) {
+        Some(value)=>send_json(ctx,req,value),
+        None=>ubus::UBUS_STATUS_NOT_SUPPORTED,
+    }
+}
+
+unsafe extern "C" fn handle_set_p2p_global(ctx:*mut ubus::ubus_context,_obj:*mut ubus::ubus_object,
+    req:*mut ubus::ubus_request_data,_method:*const c_char,msg:*mut ubus::blob_attr)->c_int {
+    let fields=dpi_fields(msg);
+    if fields.len()!=1 || fields[0].name!=Some("json"){return ubus::UBUS_STATUS_INVALID_ARGUMENT;}
+    let Some(input)=fields[0].as_str() else{return ubus::UBUS_STATUS_INVALID_ARGUMENT;};
+    match with_daemon(|d| {
+        d.offload=crate::offload::Status::detect();
+        let enforceable=p2p_enforceable(d);let bpf=&mut d.bpf;let db=&d.db;
+        let policy=d.p2p.apply_global(input,enforceable,
+            |p|zen_bpf::p2p::set_global(bpf,p),
+            |mac,p|zen_bpf::p2p::set_entry(bpf,parse_mac(mac).ok_or("invalid_mac")?,p),
+            |global_json,entries_json|{
+                let mut pairs=vec![(crate::p2p::Policies::global_save_key(),global_json.to_owned())];
+                if let Some(entries)=entries_json {
+                    pairs.push((crate::p2p::Policies::save_key(),entries.to_owned()));
+                }
+                db.save_settings(&pairs)
+            })?;
+        Ok::<_,String>(serde_json::json!({"ok":true,"policy":policy,"override_count":d.p2p.overrides().len()}))
+    }) {
+        Some(Ok(value))=>send_json(ctx,req,value),
         Some(Err(error))=>send_json(ctx,req,serde_json::json!({"ok":false,"error":error})),
         None=>ubus::UBUS_STATUS_NOT_SUPPORTED,
     }
@@ -609,6 +655,7 @@ unsafe extern "C" fn handle_get_status(
     blobmsg_add_bool(&mut b, cs(b"dpi_custom_rules\0"), true);
     blobmsg_add_bool(&mut b, cs(b"app_realtime\0"), true);
     blobmsg_add_bool(&mut b, cs(b"p2p_control\0"), true);
+    blobmsg_add_bool(&mut b, cs(b"p2p_global\0"), true);
     blobmsg_add_bool(&mut b, cs(b"p2p_usage\0"), true);
     add_str(&mut b, b"timeline_today\0", &local_date(now_epoch()));
     blobmsg_add_bool(&mut b, cs(b"notifications\0"), true);

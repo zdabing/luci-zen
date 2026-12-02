@@ -55,6 +55,7 @@
 		{% endif %}
 		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ pkgmtime }}"></script>
 		<script src="{{ resource }}/cbi.js"></script>
+		<script>if(window.L&&L.env)L.env.resource_version='{{ pkgmtime }}';</script>
 	</head>
 
 	<body class="lang_{{ dispatcher.lang }} {{ ctx.authsession ? 'logged-in' : '' }} {{ length(ctx.path) ? `node-${join('-', ctx.path)}` : 'node-main-login' }}" data-page="{{ entityencode(join('-', length(ctx.request_path) ? ctx.request_path : ctx.path), true) }}">
