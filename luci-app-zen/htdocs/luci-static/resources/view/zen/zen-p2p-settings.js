@@ -178,12 +178,23 @@ return baseclass.extend({
 			const totalDevs = devList.length;
 			let activeCount = 0;
 			if (supportsGlobal && globalData) {
-				const overrides = globalData.overrides && typeof globalData.overrides === 'object' ? globalData.overrides : {};
-				if (currentPolicy.mode !== 'off') {
-					const explicitOff = Object.values(overrides).filter(p => p && p.mode === 'off').length;
-					activeCount = Math.max(0, totalDevs - explicitOff);
-				} else {
-					activeCount = Object.values(overrides).filter(p => p && p.mode !== 'off').length;
+				const overrides = new Map();
+				if (globalData.overrides && typeof globalData.overrides === 'object') {
+					for (const [mac, policy] of Object.entries(globalData.overrides)) {
+						if (validMac(mac) && policy) overrides.set(mac.toLowerCase(), policy);
+					}
+				}
+				const globalMode = currentPolicy.mode || 'off';
+				if (totalDevs > 0) {
+					for (const d of devList) {
+						const mac = validMac(d?.mac) ? d.mac.toLowerCase() : '';
+						const effectiveMode = (mac && overrides.get(mac)?.mode) || globalMode;
+						if (effectiveMode && effectiveMode !== 'off') activeCount++;
+					}
+				} else if (globalMode === 'off') {
+					for (const policy of overrides.values()) {
+						if (policy.mode && policy.mode !== 'off') activeCount++;
+					}
 				}
 			} else {
 				activeCount = (usageData?.devices || []).filter(d => d && (d.mode === 'enforce' || d.mode === 'observe')).length;
@@ -273,8 +284,9 @@ return baseclass.extend({
 			}
 		}
 
-		async function applyPolicy(nextMode) {
+		async function applyPolicy(nextMode, opts = {}) {
 			if (busy || !writable) return;
+			const resetOverrides = opts.resetOverrides !== false;
 			let nextPolicy;
 			try {
 				nextPolicy = collectPolicy(nextMode);
@@ -290,13 +302,15 @@ return baseclass.extend({
 
 			try {
 				if (supportsGlobal) {
-					const saved = checked(await callSetGlobal(JSON.stringify({ policy: nextPolicy, reset_overrides: true })));
+					const saved = checked(await callSetGlobal(JSON.stringify({ policy: nextPolicy, reset_overrides: resetOverrides })));
 					currentPolicy = saved.policy || nextPolicy;
-					setMessage(statusMsg, currentPolicy.mode === 'off'
-						? '已关闭全网 P2P 拦截。'
-						: currentPolicy.mode === 'observe'
-							? '已开启全网 P2P 仅观察模式（所有设备及新接入设备均自动生效）。'
-							: '已开启全网 P2P 拦截（所有设备及新接入设备均自动生效）。', false);
+					setMessage(statusMsg, !resetOverrides
+						? '已保存全网高级参数（保留单设备已有例外）。'
+						: currentPolicy.mode === 'off'
+							? '已关闭全网 P2P 拦截。'
+							: currentPolicy.mode === 'observe'
+								? '已开启全网 P2P 仅观察模式（所有设备及新接入设备均自动生效）。'
+								: '已开启全网 P2P 拦截（所有设备及新接入设备均自动生效）。', false);
 				} else {
 					const devicesRes = await callDevices().catch(() => ({ dev: [] }));
 					const usageRes = await callP2pUsage().then(unwrap).catch(() => null);
@@ -356,7 +370,7 @@ return baseclass.extend({
 		}
 
 		advSave.addEventListener('click', () => {
-			applyPolicy(currentPolicy.mode || 'off');
+			applyPolicy(currentPolicy.mode || 'off', { resetOverrides: false });
 		});
 
 		domainSave.addEventListener('click', async () => {

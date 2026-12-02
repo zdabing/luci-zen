@@ -268,11 +268,12 @@ return baseclass.extend({
    try {
     const saved = checked(await set(JSON.stringify({ mac, policy: { mode: mode.value, idle_seconds: seconds, bypass: rules } })));
     dirty = false;
+    const isInherited = saved.inherited === true;
     if (key) {
      const prev = policyCache.get(key)?.value || {};
-     policyCache.set(key, { value: { ...prev, ...saved, policy: saved.policy, inherited: false }, ts: Date.now() });
+     policyCache.set(key, { value: { ...prev, ...saved, policy: saved.policy, inherited: isInherited }, ts: Date.now() });
     }
-    applyPolicy(saved.policy, false);
+    applyPolicy(saved.policy, isInherited);
     status.textContent = _('P2P settings saved.');
    } catch (error) {
     status.textContent = errors[error?.message] || _('Unable to save P2P settings.');

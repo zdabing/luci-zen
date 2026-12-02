@@ -174,11 +174,15 @@ unsafe extern "C" fn handle_set_p2p_policy(ctx:*mut ubus::ubus_context,_obj:*mut
     match with_daemon(|d| {
         d.offload=crate::offload::Status::detect();
         let enforceable=p2p_enforceable(d);let bpf=&mut d.bpf;let db=&d.db;
-        d.p2p.apply(input,enforceable,
+        let policy=d.p2p.apply(input,enforceable,
             |mac,p|zen_bpf::p2p::set_entry(bpf,parse_mac(mac).ok_or("invalid_mac")?,p),
-            |json|db.save_setting(crate::p2p::Policies::save_key(),json))
+            |json|db.save_setting(crate::p2p::Policies::save_key(),json))?;
+        let inherited=serde_json::from_str::<serde_json::Value>(input).ok()
+            .and_then(|v|v.get("mac")?.as_str().map(|s|!d.p2p.has_override(&s.to_ascii_lowercase())))
+            .unwrap_or(false);
+        Ok::<_,String>(serde_json::json!({"ok":true,"policy":policy,"inherited":inherited}))
     }) {
-        Some(Ok(policy))=>send_json(ctx,req,serde_json::json!({"ok":true,"policy":policy})),
+        Some(Ok(value))=>send_json(ctx,req,value),
         Some(Err(error))=>send_json(ctx,req,serde_json::json!({"ok":false,"error":error})),
         None=>ubus::UBUS_STATUS_NOT_SUPPORTED,
     }
@@ -211,8 +215,10 @@ unsafe extern "C" fn handle_set_p2p_global(ctx:*mut ubus::ubus_context,_obj:*mut
         d.offload=crate::offload::Status::detect();
         let enforceable=p2p_enforceable(d);let bpf=&mut d.bpf;let db=&d.db;
         let policy=d.p2p.apply_global(input,enforceable,
-            |p|zen_bpf::p2p::set_global(bpf,p),
-            |mac,p|zen_bpf::p2p::set_entry(bpf,parse_mac(mac).ok_or("invalid_mac")?,p),
+            |mac,p| match mac {
+                None => zen_bpf::p2p::set_global(bpf,p.unwrap_or_default()),
+                Some(m) => zen_bpf::p2p::set_entry(bpf,parse_mac(m).ok_or("invalid_mac")?,p),
+            },
             |global_json,entries_json|{
                 let mut pairs=vec![(crate::p2p::Policies::global_save_key(),global_json.to_owned())];
                 if let Some(entries)=entries_json {

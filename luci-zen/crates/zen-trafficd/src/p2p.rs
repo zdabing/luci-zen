@@ -233,8 +233,7 @@ impl Policies {
         &mut self,
         input: &str,
         enforceable: bool,
-        mut runtime_global: impl FnMut(P2pPolicy) -> Result<(), String>,
-        mut runtime_device: impl FnMut(&str, Option<P2pPolicy>) -> Result<(), String>,
+        mut runtime: impl FnMut(Option<&str>, Option<P2pPolicy>) -> Result<(), String>,
         mut persist: impl FnMut(&str, Option<&str>) -> Result<(), String>,
     ) -> Result<Policy, String> {
         if input.len() > 4096 {
@@ -267,18 +266,18 @@ impl Policies {
             .then(|| serde_json::to_string(&next_entries))
             .transpose()
             .map_err(|_| "p2p_storage_invalid")?;
-        runtime_global(next_value)?;
+        runtime(None, Some(next_value))?;
         for (idx, mac) in removed.iter().enumerate() {
-            if let Err(err) = runtime_device(mac, None) {
+            if let Err(err) = runtime(Some(mac), None) {
                 for prev_mac in &removed[..idx] {
                     if let Some(prev) = self.entries.get(prev_mac) {
                         if let Ok(rt) = prev.runtime(self.epoch) {
-                            let _ = runtime_device(prev_mac, Some(rt));
+                            let _ = runtime(Some(prev_mac), Some(rt));
                         }
                     }
                 }
                 if let Ok(prev_global) = self.global.runtime(self.epoch) {
-                    let _ = runtime_global(prev_global);
+                    let _ = runtime(None, Some(prev_global));
                 }
                 return Err(err);
             }
@@ -286,11 +285,11 @@ impl Policies {
         if persist(&global_json, entries_json.as_deref()).is_err() {
             self.epoch = rollback_epoch;
             let prev_global = self.global.runtime(self.epoch)?;
-            runtime_global(prev_global).map_err(|_| "p2p_rollback_failed")?;
+            runtime(None, Some(prev_global)).map_err(|_| "p2p_rollback_failed")?;
             for mac in &removed {
                 if let Some(prev) = self.entries.get(mac) {
                     let rt = prev.runtime(self.epoch)?;
-                    runtime_device(mac, Some(rt)).map_err(|_| "p2p_rollback_failed")?;
+                    runtime(Some(mac), Some(rt)).map_err(|_| "p2p_rollback_failed")?;
                 }
             }
             return Err("p2p_storage_failed".into());
@@ -410,11 +409,13 @@ mod tests {
             .apply_global(
                 enable_global,
                 true,
-                |p| {
-                    assert_eq!(p.mode, 2);
-                    Ok(())
+                |mac, p| match mac {
+                    None => {
+                        assert_eq!(p.unwrap().mode, 2);
+                        Ok(())
+                    }
+                    Some(_) => panic!(),
                 },
-                |_, _| panic!(),
                 |g, e| {
                     db.save_setting(GLOBAL_SETTING, g)?;
                     if let Some(entries) = e {
@@ -454,14 +455,16 @@ mod tests {
             .apply_global(
                 reset_global,
                 true,
-                |p| {
-                    assert_eq!(p.mode, 1);
-                    Ok(())
-                },
-                |mac, p| {
-                    assert!(p.is_none());
-                    removed.borrow_mut().push(mac.to_owned());
-                    Ok(())
+                |mac, p| match mac {
+                    None => {
+                        assert_eq!(p.unwrap().mode, 1);
+                        Ok(())
+                    }
+                    Some(m) => {
+                        assert!(p.is_none());
+                        removed.borrow_mut().push(m.to_owned());
+                        Ok(())
+                    }
                 },
                 |g, e| {
                     db.save_setting(GLOBAL_SETTING, g)?;
