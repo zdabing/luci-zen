@@ -29,6 +29,9 @@ return baseclass.extend({async render(data){
   const records=await periodsModule.records(measured);
   const picker=await L.require('view.zen-traffic.date-picker');
   const selectUI=await L.require('view.zen.zen-select');
+  const identity=await L.require('view.zen.zen-identity');
+  await identity.load();
+  const devLabel=mac=>{const fact=facts.get(mac);const host=records.names.get(mac)||fact?.host;return (host&&host!=='*')?host:identity.displayName(fact||{mac},mac);};
 
   const todayKey=records.today;
   const ledgerMap=new Map(records.network.days.map(day=>[day.date,{...day,p2p:p2pDayMap.get(day.date)||0}]));
@@ -38,13 +41,13 @@ return baseclass.extend({async render(data){
   const allDeviceMacs=[...new Set([...records.devices.map(([mac])=>mac),...p2pDevDayMap.keys()])];
   const historyByMac=new Map(records.devices);
   const byDay=new Map(ledger.map(day=>{
-   const devices=allDeviceMacs.map(mac=>{const history=historyByMac.get(mac)||{days:[]};const row=(history.days||[]).find(r=>r.date===day.date)||{};const p2p=p2pDevDayMap.get(mac)?.get(day.date)||0;return {key:mac,label:records.names.get(mac)||facts.get(mac)?.host||mac,ip:facts.get(mac)?.ip4||'',upload:Math.max(0,Number(row.upload)||0),download:Math.max(0,Number(row.download)||0),p2p};});
+   const devices=allDeviceMacs.map(mac=>{const history=historyByMac.get(mac)||{days:[]};const row=(history.days||[]).find(r=>r.date===day.date)||{};const p2p=p2pDevDayMap.get(mac)?.get(day.date)||0;return {key:mac,label:devLabel(mac),ip:facts.get(mac)?.ip4||'',upload:Math.max(0,Number(row.upload)||0),download:Math.max(0,Number(row.download)||0),p2p};});
    const sum=devices.reduce((s,d)=>({upload:s.upload+d.upload,download:s.download+d.download}),{upload:0,download:0});
    const missing={key:'unassigned',label:'未归属',ip:'',upload:Math.max(0,(Number(day.upload)||0)-sum.upload),download:Math.max(0,(Number(day.download)||0)-sum.download),p2p:0};
    if(missing.upload||missing.download)devices.push(missing);
    return [day.date,devices];
   }));
-  const deviceOptions=allDeviceMacs.map(key=>({key,label:records.names.get(key)||facts.get(key)?.host||key}));
+  const deviceOptions=allDeviceMacs.map(key=>({key,label:devLabel(key)}));
   for(const dayRow of ledger){const list=byDay.get(dayRow.date);dayRow.upload=list.reduce((s,r)=>s+r.upload,0);dayRow.download=list.reduce((s,r)=>s+r.download,0);dayRow.p2p=p2pDayMap.get(dayRow.date)||list.reduce((s,r)=>s+(r.p2p||0),0);}
 
   timeline.render(status);

@@ -17,6 +17,59 @@ const UNMATCHED_DEVICE_LIMIT: usize = 32;
 const OBSERVED_DOMAIN_LIMIT: usize = 256;
 const OBSERVED_SUB_LIMIT: usize = 20;
 const OBSERVED_DEVICE_LIMIT: usize = 32;
+const DEVICE_HINT_LIMIT: usize = 4096;
+
+pub(crate) fn infer_brand_from_domain(host: &str) -> Option<&'static str> {
+    let lower = host.trim().to_ascii_lowercase();
+    let root = crate::app_rule_store::registrable_domain(&lower);
+    match root.as_str() {
+        "midea.com" | "midea.com.cn" | "msmartlife.com" | "mideav.com" => Some("midea"),
+        "haier.com" | "haier.net" | "haieriot.com" => Some("haier"),
+        "gree.com" | "gree.com.cn" => Some("gree"),
+        "tuya.com" | "tuyacn.com" | "tuyaus.com" | "tuyaeu.com" => Some("tuya"),
+        "hisense.com" | "hismarttv.com" | "jamdeo.com" => Some("hisense"),
+        "tcl.com" | "tclking.com" | "ffalcon.cn" | "tclclouds.com" => Some("tcl"),
+        "skyworth.com" | "coocaa.com" => Some("skyworth"),
+        "aqara.com" | "aqara.cn" | "lumiunited.com" => Some("aqara"),
+        "roborock.com" => Some("roborock"),
+        "dreame.tech" | "dreame-tech.com" => Some("dreame"),
+        "ezvizlife.com" | "ys7.com" | "hikvision.com" | "hik-connect.com" => Some("hikvision"),
+        "tp-link.com.cn" | "tp-link.com" | "tplinkcloud.com" | "tplinknbu.com" => Some("tplink"),
+        "icloud.com" | "icloud.com.cn" | "apple.com" | "mzstatic.com" | "aaplimg.com" => Some("apple"),
+        "coloros.com" | "heytap.com" | "heytapdownload.com" | "heytapimage.com"
+        | "heytapmobile.com" | "oppomobile.com" | "oppo.com" | "realme.com"
+        | "realmemobile.com" => Some("oppo"),
+        "hihonor.com" | "hihonorcloud.com" | "honor.com" | "honor.cn" => Some("honor"),
+        "hicloud.com" | "huawei.com" | "dbankcdn.com" | "vmall.com" | "harmonyos.com" => Some("huawei"),
+        "vivo.com.cn" | "vivo.com" | "vivoglobal.com" => Some("vivo"),
+        "mi.com" | "xiaomi.com" | "xiaomi.net" | "miwifi.com" | "miui.com"
+        | "mioffice.cn" | "mi-img.com" => Some("xiaomi"),
+        "samsung.com" | "samsungcloud.com" | "samsungapps.com" => Some("samsung"),
+        "windowsupdate.com" | "msftconnecttest.com" | "msftncsi.com" | "windows.com" => Some("windows"),
+        "ugreen.com" | "ugnas.com" | "ug.link" => Some("ugreen"),
+        "synology.com" | "synology.me" | "quickconnect.to" | "quickconnect.cn" => Some("synology"),
+        "qnap.com" | "myqnapcloud.com" | "myqnapcloud.cn" => Some("qnap"),
+        "fnnas.com" | "fnos.net" => Some("fnos"),
+        _ => None,
+    }
+}
+
+pub(crate) fn infer_brand_from_app(name: &str) -> Option<&'static str> {
+    match name {
+        "Apple" | "ApplePush" | "AppleiCloud" | "AppleiTunes" | "AppleStore" | "AppleSiri" => Some("apple"),
+        "HeyTap" | "OPPO" | "ColorOS" | "realme" => Some("oppo"),
+        "HonorCloud" | "Honor" => Some("honor"),
+        "HuaweiCloud" | "Huawei" => Some("huawei"),
+        "VivoCloud" | "Vivo" => Some("vivo"),
+        "Xiaomi" | "MiHome" => Some("xiaomi"),
+        "WindowsUpdate" => Some("windows"),
+        "UgreenCloud" => Some("ugreen"),
+        "Synology" => Some("synology"),
+        "QNAP" => Some("qnap"),
+        "FnOS" => Some("fnos"),
+        _ => None,
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -474,6 +527,7 @@ pub struct AppEngine {
     unmatched: HashMap<String, UnmatchedDomain>,
     observed_domains: HashMap<String, ObservedDomain>,
     observed_domains_since: u64,
+    device_hints: HashMap<[u8; 6], (&'static str, u8)>,
 }
 impl AppEngine {
     pub fn start(bpf: &mut Ebpf) -> Self {
@@ -489,7 +543,8 @@ impl AppEngine {
             realtime:HashMap::new(),realtime_at:0,realtime_interval:1000,
             unmatched: HashMap::new(),
             observed_domains: HashMap::new(),
-            observed_domains_since: 0 };
+            observed_domains_since: 0,
+            device_hints: HashMap::new() };
         // This process also holds transient samples. Never include them in
         // daemon core files, regardless of the system-wide dump policy.
         let core=libc::rlimit {rlim_cur:0,rlim_max:0};
@@ -966,6 +1021,7 @@ impl AppEngine {
                             }
                         }
                         if let (Some(_), Some(host)) = (epoch, observed_host) {
+                            self.observe_device_domain(key.mac, &host);
                             record_observed_domain(
                                 &mut self.observed_domains,
                                 &mut self.observed_domains_since,
@@ -976,6 +1032,9 @@ impl AppEngine {
                                 observed_app_id,
                                 &observed_app_name,
                             );
+                        }
+                        if epoch.is_some() && !observed_app_name.is_empty() {
+                            self.observe_device_app(key.mac, &observed_app_name);
                         }
                         if let (Some(_), Some(host)) = (epoch, unmatched_host) {
                             record_unmatched_connection(
@@ -1140,6 +1199,50 @@ impl AppEngine {
                 flow.previous = Bytes { download:stats.download, upload:stats.upload };
             }
         }
+    }
+
+    fn set_device_hint(&mut self, mac: [u8; 6], brand: &'static str, priority: u8) {
+        if let Some((_, cur_prio)) = self.device_hints.get(&mac) {
+            if priority < *cur_prio {
+                return;
+            }
+        } else if self.device_hints.len() >= DEVICE_HINT_LIMIT {
+            return;
+        }
+        self.device_hints.insert(mac, (brand, priority));
+    }
+
+    fn observe_device_domain(&mut self, mac: [u8; 6], host: &str) {
+        if let Some(brand) = infer_brand_from_domain(host) {
+            self.set_device_hint(mac, brand, 2);
+        }
+    }
+
+    fn observe_device_app(&mut self, mac: [u8; 6], app_name: &str) {
+        if let Some(brand) = infer_brand_from_app(app_name) {
+            self.set_device_hint(mac, brand, 1);
+        }
+    }
+
+    pub fn seed_device_hints(&mut self, db: &crate::persistence::Db) {
+        let Ok(rows) = db.load_device_app_hints() else {
+            return;
+        };
+        for (mac_s, app_name) in rows {
+            let Some(brand) = infer_brand_from_app(&app_name) else {
+                continue;
+            };
+            let Some(m) = crate::daemon::parse_mac(&mac_s) else {
+                continue;
+            };
+            if !self.device_hints.contains_key(&m.b) {
+                self.set_device_hint(m.b, brand, 1);
+            }
+        }
+    }
+
+    pub fn device_hint(&self, mac: &[u8; 6]) -> Option<&'static str> {
+        self.device_hints.get(mac).map(|(b, _)| *b)
     }
 
     pub fn finish(&mut self, bpf: &mut Ebpf, usage: &mut AppUsage) {
@@ -1454,5 +1557,19 @@ mod tests {
         engine.tick(&mut bpf,&mut usage,now_epoch(),now_mono_ms());
         assert_eq!(usage.hours.values().map(|row|row.bytes.upload).sum::<u64>(),packets[3].len() as u64);
         engine.finish(&mut bpf,&mut usage);
+    }
+
+    #[test]
+    fn device_brand_inference_matches_exclusive_domains_and_apps() {
+        assert_eq!(infer_brand_from_domain("api.miwifi.com"), Some("xiaomi"));
+        assert_eq!(infer_brand_from_domain("iot.midea.com"), Some("midea"));
+        assert_eq!(infer_brand_from_domain("uhome.haier.net"), Some("haier"));
+        assert_eq!(infer_brand_from_domain("gateway.icloud.com.cn"), Some("apple"));
+        assert_eq!(infer_brand_from_domain("coloros.com"), Some("oppo"));
+        assert_eq!(infer_brand_from_domain("www.baidu.com"), None);
+        assert_eq!(infer_brand_from_app("HonorCloud"), Some("honor"));
+        assert_eq!(infer_brand_from_app("HeyTap"), Some("oppo"));
+        assert_eq!(infer_brand_from_app("WindowsUpdate"), Some("windows"));
+        assert_eq!(infer_brand_from_app("WeChat"), None);
     }
 }

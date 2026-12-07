@@ -714,6 +714,8 @@ unsafe extern "C" fn handle_get_devices(
                 add_opt_str(&mut b, b"ip4\0", &s.ip4);
                 add_opt_str(&mut b, b"ip6\0", &s.ip6);
                 add_opt_str(&mut b, b"host\0", &s.host);
+                let hint = d.app_engine.device_hint(&s.mac.b).map(str::to_owned);
+                add_opt_str(&mut b, b"hint\0", &hint);
                 add_str(&mut b, b"conn\0", &s.conn.as_str().to_string());
                 add_opt_str(&mut b, b"band\0", &s.band);
                 blobmsg_add_bool(&mut b, cs(b"online\0"), s.online);

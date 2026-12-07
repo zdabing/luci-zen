@@ -152,6 +152,7 @@ impl Daemon {
         let mut app_engine = crate::app_engine::AppEngine::start(&mut bpf);
         let rules_path=std::path::Path::new(&cfg.db_path).parent().unwrap_or(std::path::Path::new("/etc/zen-traffic")).join("app-rules.json");
         app_engine.configure_rules_path(&rules_path);
+        app_engine.seed_device_hints(&db);
         // DNS metadata is on by default; an explicit "0" keeps it off.
         if db.setting("dpi_dns_enabled")?.as_deref()!=Some("0") {
             if let Err(error)=app_engine.set_dns(&mut bpf,true){eprintln!("[zen-trafficd] DNS metadata unavailable: {error}");}

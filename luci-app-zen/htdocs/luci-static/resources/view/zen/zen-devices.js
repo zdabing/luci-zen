@@ -64,7 +64,7 @@ function setText(el, s) {
 }
 
 function devName(d) {
-	return d.host || d.ip4 || d.ip6 || d.mac;
+	return identity.displayName(d, d.ip4 || d.ip6 || d.mac);
 }
 
 function connText(d) {
@@ -427,7 +427,7 @@ return baseclass.extend({
 	matches(d) {
 		if (!d) return false;
 		const query = this.query || '';
-		if (query && ![d.host, d.mac, d.ip4, d.ip6].some(v => String(v || '').toLocaleLowerCase().includes(query)))
+		if (query && ![devName(d), d.host, d.mac, d.ip4, d.ip6].some(v => String(v || '').toLocaleLowerCase().includes(query)))
 			return false;
 		const filter = this.connection || 'all';
 		if (filter === 'all') return true;

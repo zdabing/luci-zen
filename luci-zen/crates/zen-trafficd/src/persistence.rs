@@ -1139,6 +1139,23 @@ impl Db {
             .flatten();
         (r.unwrap_or(0).max(0) as u64, t.unwrap_or(0).max(0) as u64)
     }
+
+    pub fn load_device_app_hints(&self) -> Result<Vec<(String, String)>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT mac, name, SUM(download + upload) AS total
+                 FROM device_app_hour
+                 WHERE identified = 1 AND name != ''
+                 GROUP BY mac, name
+                 ORDER BY total DESC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    }
 }
 
 pub fn mac_str(mac: &[u8; 6]) -> String {
