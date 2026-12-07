@@ -1,14 +1,15 @@
 /* Zen console: navigation, unified select dropdowns, device workflow & cardified modals.
  * Aligned with Z Design System v2.0.0. */
-:root { --zen-rail-width: 76px; --zen-drawer-width: 540px; }
+:root { --zen-rail-width: 68px; --zen-drawer-width: 540px; }
 .showSide { min-width: 44px; min-height: 44px; }
-.main-left .nav > li > a { border-radius: var(--radius-control); min-height: 44px; transition: background-color .16s ease, color .16s ease, transform .12s ease; }
+.zen-side-brand, .zen-side-controls { display: none; }
+.main-left .nav > li > a { border-radius: 10px; min-height: 40px; transition: background-color .16s ease, color .16s ease, transform .12s ease; }
 .main-left .nav > li:not(.active) > a:not(.active):is(:hover, :focus-visible),
 .main-left .slide:not(.active) > .menu:not(.active):is(:hover, :focus-visible) {
 	background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text);
 }
 .main-left .slide-menu a {
-	border-radius: 9px;
+	border-radius: 8px;
 	transition: background-color .16s ease, color .16s ease, transform .16s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .main-left .slide-menu li:not(.active) > a:not(.active):is(:hover, :focus-visible) {
@@ -16,24 +17,112 @@
 }
 .main-left .slide-menu a:active { transform: scale(0.98); }
 :root[data-layout="top"] .main-left .zen-menu-open > .slide-menu { animation: zen-picker-in .14s ease; }
-.main-left .nav > li > a > svg { width: 20px; height: 20px; }
+.main-left .nav > li > a > svg { width: 18px; height: 18px; }
 .main-left .zen-menu-label { font-weight: 550; }
 .main-left .nav { scrollbar-width: thin; }
 .main-left a { outline-offset: -2px; }
+.sidebar-footer .logout > svg { width: 18px; height: 18px; flex: none; opacity: .82; }
+.sidebar-footer .logout:hover > svg { opacity: 1; }
 
 @media (min-width: 769px) {
+	:root:not([data-layout="top"]) body:not(.zen-login-page) { --header-h: 0px; }
+	:root:not([data-layout="top"]) body:not(.zen-login-page) > header { display: none; }
+	:root:not([data-layout="top"]) body:not(.zen-login-page) .main { min-height: 100dvh; }
 	:root:not([data-layout="top"]) .main-left {
-		position: sticky; top: var(--header-h); margin: 0; border-radius: 0;
-		height: calc(100dvh - var(--header-h)); padding: 20px 14px 14px;
-		width: var(--sidebar-w); border-right: 1px solid var(--line); box-shadow: none; background: var(--bg-panel);
+		position: sticky; top: 0; margin: 0; border-radius: 0;
+		height: 100dvh; padding: 18px 14px 14px;
+		width: 228px; border: 0; border-right: 1px solid var(--line); box-shadow: none; background: var(--bg-panel);
+		gap: 0; transition: width .18s ease, padding .18s ease;
 	}
+	:root:not([data-layout="top"]) .zen-side-brand {
+		display: flex; align-items: center; gap: 10px;
+		padding: 4px 8px 18px; margin: 0 0 12px;
+		border-bottom: 1px solid var(--line);
+		text-decoration: none; color: var(--text); flex: none; min-width: 0;
+	}
+	:root:not([data-layout="top"]) .zen-side-brand img {
+		width: 28px; height: 28px; border-radius: 8px; flex: none;
+	}
+	:root:not([data-layout="top"]) .zen-side-brand-name {
+		font-size: 19px; font-weight: 750; letter-spacing: -.03em; color: var(--text);
+		white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+	}
+	:root:not([data-layout="top"]) .main-left .nav > li > a,
+	:root:not([data-layout="top"]) .main-left .slide > .menu {
+		min-height: 40px; padding: 9px 12px; border-radius: 10px; gap: 11px;
+		font-size: 14px; margin-bottom: 3px; color: var(--text);
+	}
+	:root:not([data-layout="top"]) .main-left .nav > li > a > svg { width: 18px; height: 18px; opacity: .82; }
+	:root:not([data-layout="top"]) .main-left .nav > li.active > a > svg { opacity: 1; }
+	:root:not([data-layout="top"]) .main-left .slide-menu {
+		margin: 4px 0 8px 20px; padding: 0 0 0 10px; border-left: 1px solid var(--line);
+	}
+	:root:not([data-layout="top"]) .main-left .slide-menu a {
+		min-height: 34px; padding: 7px 10px; font-size: 13px; border-radius: 8px; color: var(--text-secondary);
+	}
+	:root:not([data-layout="top"]) .sidebar-footer {
+		margin-top: auto; padding-top: 10px; border-top: 0;
+		display: flex; flex-direction: column; gap: 10px;
+	}
+	:root:not([data-layout="top"]) .sidebar-footer .logout {
+		min-height: 40px; padding: 9px 12px; border-radius: 10px; gap: 11px;
+		font-size: 14px; color: var(--text-secondary);
+	}
+	:root:not([data-layout="top"]) .sidebar-footer #indicators {
+		margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+	}
+	:root:not([data-layout="top"]) .zen-side-controls {
+		display: flex; align-items: center; justify-content: space-between; gap: 8px;
+		padding-top: 12px; border-top: 1px solid var(--line);
+	}
+	:root:not([data-layout="top"]) .zen-side-mode-switch {
+		display: inline-flex; align-items: center; padding: 3px; border-radius: 999px;
+		background: var(--bg-nested); border: 1px solid var(--line); gap: 2px;
+	}
+	:root:not([data-layout="top"]) .zen-side-mode-btn {
+		display: inline-flex; align-items: center; justify-content: center;
+		width: 34px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 999px;
+		background: transparent; color: var(--text-muted); cursor: pointer;
+		transition: background .15s, color .15s, box-shadow .15s;
+	}
+	:root:not([data-layout="top"]) .zen-side-mode-btn svg {
+		width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.85;
+		stroke-linecap: round; stroke-linejoin: round;
+	}
+	:root:not([data-layout="top"]) .zen-side-mode-btn:hover { color: var(--text); }
+	:root:not([data-layout="top"]) .zen-side-mode-btn.is-active {
+		background: var(--text); color: var(--bg-panel);
+		box-shadow: 0 1px 4px rgba(15, 23, 42, .18);
+	}
+	:root:not([data-layout="top"]) .zen-side-collapse {
+		display: inline-flex; align-items: center; justify-content: center;
+		width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 10px;
+		border: 1px solid var(--line); background: var(--bg-nested); color: var(--text-secondary);
+		cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+	}
+	:root:not([data-layout="top"]) .zen-side-collapse:hover {
+		color: var(--text); border-color: var(--line-strong);
+	}
+	:root:not([data-layout="top"]) .zen-side-collapse svg {
+		width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8;
+		stroke-linecap: round; stroke-linejoin: round;
+	}
+	:root:not([data-layout="top"]) .zen-side-collapse .zen-collapse-arrow {
+		transform-box: fill-box; transform-origin: center; transition: transform .18s ease;
+	}
+
 	:root:not([data-layout="top"]) body.sidebar-collapsed .main-left {
-		width: var(--zen-rail-width); padding: 20px 12px 14px; margin: 0;
+		width: var(--zen-rail-width); padding: 16px 10px 14px; margin: 0;
 		pointer-events: auto; overflow: visible; border-right: 1px solid var(--line);
 	}
+	:root:not([data-layout="top"]) body.sidebar-collapsed .zen-side-brand {
+		justify-content: center; padding: 4px 0 16px; gap: 0;
+	}
+	:root:not([data-layout="top"]) body.sidebar-collapsed .zen-side-brand-name { display: none; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .zen-side-brand img { width: 32px; height: 32px; }
 	:root:not([data-layout="top"]) body.sidebar-collapsed .main-left .nav { overflow: visible; }
 	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li > a {
-		position: relative; padding: 0; justify-content: center; min-height: 48px; margin-bottom: 8px;
+		position: relative; padding: 0; justify-content: center; min-height: 44px; margin-bottom: 6px;
 	}
 	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li > a > .zen-menu-label {
 		position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
@@ -41,23 +130,29 @@
 	}
 	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li > .menu::after { display: none; }
 	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li > a:is(:hover, :focus-visible)::before {
-		content: attr(data-title); position: absolute; left: calc(100% + 16px); z-index: 1;
-		background: var(--text); color: var(--bg-panel); padding: 8px 12px; border-radius: 8px;
+		content: attr(data-title); position: absolute; left: calc(100% + 14px); z-index: 1;
+		background: var(--text); color: var(--bg-panel); padding: 7px 11px; border-radius: 8px;
 		font-size: 13px; white-space: nowrap; pointer-events: none;
 	}
 	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li.zen-menu-open > a::before { display: none; }
 	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li > .slide-menu {
 		display: none; position: fixed; left: calc(var(--zen-rail-width) + 8px); width: 248px;
-		margin: 0; padding: 6px; max-height: calc(100dvh - var(--header-h) - 32px); overflow-y: auto;
-		border: 1px solid var(--line); border-radius: var(--radius-micro); background: var(--bg-panel);
+		margin: 0; padding: 6px; max-height: calc(100dvh - 32px); overflow-y: auto;
+		border: 1px solid var(--line); border-radius: 12px; background: var(--bg-panel);
 		box-shadow: var(--shadow-menu);
 	}
 	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li.zen-menu-open > .slide-menu { display: block; animation: zen-picker-in .14s ease; }
-	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li > .slide-menu > li > a { min-height: 40px; display: flex; align-items: center; padding: 8px 12px; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .nav > li > .slide-menu > li > a { min-height: 38px; display: flex; align-items: center; padding: 8px 12px; }
 	:root:not([data-layout="top"]) body.sidebar-collapsed .slide-menu a::before { display: none; }
-	:root:not([data-layout="top"]) body.sidebar-collapsed .sidebar-footer { padding: 12px 0 0; }
-	:root:not([data-layout="top"]) body.sidebar-collapsed .sidebar-footer .logout { font-size: 0; padding: 0; min-height: 44px; justify-content: center; }
-	:root:not([data-layout="top"]) body.sidebar-collapsed .sidebar-footer .logout::before { font-size: 20px; content: '↪'; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .sidebar-footer { padding: 10px 0 0; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .sidebar-footer .logout { padding: 0; min-height: 40px; justify-content: center; gap: 0; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .sidebar-footer .logout > span { display: none; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .sidebar-footer #indicators { display: none !important; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .zen-side-controls { flex-direction: column; align-items: center; gap: 8px; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .zen-side-mode-switch { padding: 3px; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .zen-side-mode-btn:not(.is-active) { display: none; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .zen-side-mode-btn.is-active { width: 30px; height: 30px; }
+	:root:not([data-layout="top"]) body.sidebar-collapsed .zen-side-collapse .zen-collapse-arrow { transform: rotate(180deg); }
 	.main-right { padding: 24px clamp(20px, 3vw, 40px) 32px; }
 	#maincontent, #maincontent > .container { max-width: 1440px; margin-inline: auto; }
 }
@@ -257,26 +352,29 @@ dialog.zen-device-drawer::backdrop { background: var(--modal-mask); backdrop-fil
 
 /* Cardified Modals (Z Design System v2.0.0 §3.2) */
 #modal_overlay > .modal {
-	max-width: 540px; max-height: calc(100dvh - 32px); margin: 24px auto;
-	padding: 0; overflow: hidden; display: flex; flex-direction: column;
+	max-width: 520px; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 48px);
+	margin: clamp(24px, 12vh, 110px) auto 24px;
+	padding: 20px 22px; overflow: auto; display: flex; flex-direction: column; gap: 14px;
 	background: var(--bg-panel); border: 1px solid var(--line);
-	border-radius: var(--radius-card); box-shadow: var(--shadow-menu);
+	border-radius: 18px; box-shadow: var(--shadow-menu);
 }
 #modal_overlay > .modal.cbi-modal,
-#modal_overlay > .modal.uci-dialog { max-width: 820px; }
+#modal_overlay > .modal.uci-dialog { max-width: 820px; width: min(820px, calc(100vw - 24px)); }
 .modal > h4:first-child, .modal > .modal-title {
-	margin: 0; padding: 16px 22px; font-size: 17px; font-weight: 650; letter-spacing: -.01em;
-	border-bottom: 1px solid var(--line); background: var(--bg-panel); flex-shrink: 0;
+	margin: 0; padding: 0 0 12px; font-size: 16.5px; font-weight: 650; letter-spacing: -.01em;
+	border-bottom: 1px solid var(--line); background: transparent; flex-shrink: 0; color: var(--text);
 }
+.modal > p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--text-secondary); }
+.modal > .alert-message { margin: 0; padding: 12px 14px; border-radius: 12px; }
 .modal > .zen-modal-body {
-	padding: 18px 22px; overflow: auto; overscroll-behavior: contain; flex: 1; min-height: 0;
+	padding: 0; overflow: auto; overscroll-behavior: contain; flex: 1; min-height: 0;
 	display: grid; gap: 12px;
 }
 .modal > .zen-modal-body > p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-secondary); }
 .modal > .right, .modal > .button-row, .modal > .zen-modal-actions {
 	display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px;
-	padding: 14px 22px max(14px, env(safe-area-inset-bottom));
-	border-top: 1px solid var(--line); background: var(--bg-panel); flex-shrink: 0; margin: 0;
+	margin: 2px 0 0; padding: 12px 0 0;
+	border-top: 1px solid var(--line); background: transparent; flex-shrink: 0;
 }
 .modal .cbi-button { border-radius: var(--radius-control); min-height: 38px; }
 
@@ -346,10 +444,10 @@ dialog.zen-dash-disk-dialog::backdrop { background: var(--modal-mask); }
 	.zen-drawer-heading h2 { font-size: 20px; }
 	.zen-drawer-footer { padding: 12px 18px max(12px, env(safe-area-inset-bottom)); gap: 10px; }
 	.zen-drawer-footer .cbi-button { flex: 1; padding-inline: 10px; font-size: 13px; min-height: 42px; }
-	#modal_overlay > .modal { width: calc(100% - 24px); max-height: calc(100dvh - 24px); margin: 12px auto; }
-	.modal > h4:first-child, .modal > .modal-title { padding: 14px 16px; font-size: 16px; }
-	.modal > .zen-modal-body { padding: 14px 16px; }
-	.modal > .right, .modal > .button-row, .modal > .zen-modal-actions { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+	#modal_overlay > .modal { width: calc(100% - 24px); max-height: calc(100dvh - 24px); margin: 16px auto; padding: 16px 18px; border-radius: 16px; gap: 12px; }
+	.modal > h4:first-child, .modal > .modal-title { padding: 0 0 10px; font-size: 16px; }
+	.modal > .zen-modal-body { padding: 0; }
+	.modal > .right, .modal > .button-row, .modal > .zen-modal-actions { padding: 12px 0 0; }
 	.modal .cbi-button { min-height: 42px; }
 }
 @media (prefers-reduced-motion: reduce) { dialog.zen-device-drawer[open] { animation: none; } }

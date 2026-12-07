@@ -133,9 +133,13 @@ async function usageSummary(mac){
    body.replaceChildren(policy,editor,message,columns);
    p2pControls.mount(rightCol,device.mac);
    const p2pDetails=rightCol.querySelector('.zen-p2p-settings');if(p2pDetails&&window.innerWidth>=768)p2pDetails.open=true;
-   const identityButton=footer.querySelector('button');
+   const ctBtn=footer.querySelector('[data-ct-btn]');
+   const identityButton=footer.querySelector('button:not([data-ct-btn])');
    footer.replaceChildren(el('span','rf-detail-preview',document.body.dataset.previewReady==='true'?_('Example data'):_('Device management')));
-   if(identityButton){identityButton.textContent=_('Device identity');footer.append(identityButton);}
+   const footerActions=el('div','rf-detail-footer-actions');
+   if(ctBtn){footerActions.append(ctBtn);}
+   if(identityButton){identityButton.textContent=_('Device identity');footerActions.append(identityButton);}
+   if(footerActions.children.length)footer.append(footerActions);
    function sync(){
     const badge=el('span','rf-status-badge '+(device.online?'is-online':'is-offline'));
     badge.append(el('i','rf-status-dot'),el('span','rf-status-text',device.online?_('Online'):_('Offline')));

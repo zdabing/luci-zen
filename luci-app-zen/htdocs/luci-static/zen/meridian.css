@@ -38,10 +38,18 @@
 }
 :root[data-skin="meridian"] .zc-app-nav a[aria-current="page"] .apple-nav-icon { color: var(--on-accent); }
 
-/* Sidebar & top nav active pill: solid Apple accent pill */
-:root[data-skin="meridian"] :is(.nav > li.active > a, .slide-menu .active > a) {
-  background: var(--accent); color: var(--on-accent); border-radius: var(--radius-control); font-weight: 600;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 26%, transparent);
+/* Sidebar & top nav active pill: crisp hierarchy without competing fills */
+:root[data-skin="meridian"]:not([data-layout="top"]) .main-left .nav > li.active:not(.slide) > a,
+:root[data-skin="meridian"]:not([data-layout="top"]) body.sidebar-collapsed .main-left .nav > li.active > a {
+  background: var(--accent); color: var(--on-accent); border-radius: 10px; font-weight: 600;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+:root[data-skin="meridian"]:not([data-layout="top"]) .main-left .nav > li.slide.active > a {
+  background: var(--bg-nested); color: var(--text); border-radius: 10px; font-weight: 600; box-shadow: none;
+}
+:root[data-skin="meridian"]:not([data-layout="top"]) .main-left .slide-menu .active > a,
+:root[data-skin="meridian"]:not([data-layout="top"]) .main-left .slide-menu a.active {
+  background: var(--accent-soft); color: var(--accent-strong); border-radius: 8px; font-weight: 600; box-shadow: none;
 }
 :root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li.active > a {
   background: var(--accent); color: var(--on-accent); border-radius: 999px; font-weight: 600;
@@ -55,7 +63,7 @@
 }
 
 /* Primary Bento cards: pure white + soft diffused depth shadow */
-:root[data-skin="meridian"] :is(.zen-dash-panel, .za-panel, .za-ov-card, .za-detail, .zen-updates, .rf-router, .rf-live, .rf-share-bounded, .zen-dash-devices, .zen-settings-nav, .zen-settings-stage) {
+:root[data-skin="meridian"] :is(.zen-dash-panel, .za-panel, .za-ov-card, .za-detail, .zen-updates, .rf-router, .rf-live, .rf-net-card, .rf-sys-card, .rf-kpi-card, .rf-ports, .rf-share-bounded, .zen-dash-devices, .zen-settings-nav, .zen-settings-stage) {
   background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
 }
 /* Native LuCI CBI compatibility */

@@ -5,6 +5,7 @@
 'require view.zen.zen-devices as devicesModule';
 'require view.zen.zen-format as fmt';
 'require view.zen.zen-wan-share as shares';
+'require view.zen.zen-conntrack-modal as conntrackModal';
 
 const callStatus = rpc.declare({ object: 'zen.traffic', method: 'getStatus' });
 const callP2pUsage = rpc.declare({ object: 'zen.traffic', method: 'getP2pUsage' });
@@ -29,7 +30,10 @@ const ICON_PATHS = {
 	shield: ['M8 2 3 4v3.8c0 3.1 2.1 5.3 5 6.2 2.9-.9 5-3.1 5-6.2V4L8 2Z', 'm6 8 1.4 1.4L10.3 6.5'],
 	search: ['M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z', 'm14 14-3.4-3.4'],
 	sync: ['M2.5 8a5.5 5.5 0 0 1 9.5-3.8l1.2 1.2', 'M13.5 2.8v2.8h-2.8', 'M13.5 8a5.5 5.5 0 0 1-9.5 3.8l-1.2-1.2', 'M2.5 13.2v-2.8h2.8'],
-	warn: ['M8 2.2 14.3 13a.8.8 0 0 1-.7 1.2H2.4a.8.8 0 0 1-.7-1.2L8 2.2Z', 'M8 6.5v3.5', 'M8 12h.01']
+	warn: ['M8 2.2 14.3 13a.8.8 0 0 1-.7 1.2H2.4a.8.8 0 0 1-.7-1.2L8 2.2Z', 'M8 6.5v3.5', 'M8 12h.01'],
+	port: ['M2.5 3.5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-3.2l-.9 1.5H6.6l-.9-1.5H2.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z', 'M5 6v2.2M7 6v2.2M9 6v2.2M11 6v2.2'],
+	clock: ['M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2Z', 'M8 5v3.2l2.1 1.3'],
+	globe: ['M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8Z', 'M1.8 8h12.4', 'M8 1.8c1.8 1.8 2.6 3.9 2.6 6.2S9.8 12.4 8 14.2C6.2 12.4 5.4 10.3 5.4 8S6.2 3.6 8 1.8Z']
 };
 
 function svgIcon(name, cls) {
@@ -304,6 +308,7 @@ return baseclass.extend({
 		dash.dataset.homeLayout = 'split';
 
 		const analysisHref = L.url('admin', 'zen', 'analysis');
+		const isPreview = /runtime\.html$/i.test(location.pathname);
 		const live = dash.querySelector('.zen-dash-traffic');
 		const trend = dash.querySelector('.zen-dash-trend');
 		live.classList.add('rf-live');
@@ -312,27 +317,71 @@ return baseclass.extend({
 		const liveTitle = live.querySelector('h3');
 		liveTitle.textContent = '';
 		liveTitle.append(svgIcon('pulse', 'rf-head-icon'), document.createTextNode('实时流量'));
+		const liveHeadRight = el('div', 'rf-live-actions');
+		const liveIfacePill = el('span', 'rf-live-iface');
+		liveIfacePill.hidden = true;
 		const liveLink = el('a', 'rf-live-link', '分析详情 →');
 		liveLink.href = analysisHref;
-		liveHead.append(liveLink);
+		liveHeadRight.append(liveIfacePill, liveLink);
+		liveHead.append(liveHeadRight);
 
+		/* Keep original telemetry source panels mounted inside hidden details so dashboard.js updates cleanly. */
 		const details = el('details', 'rf-system');
 		details.append(el('summary', '', '系统与接口详情'));
+		const connection = dash.querySelector('.zen-dash-connections');
+		const wanStateNode = connection.querySelector('[data-connection="state"]');
 		for (const selector of ['.zen-dash-iface-control', '.zen-dash-strip', '.zen-dash-gauges', '.zen-dash-overview', '.zen-dash-interface-totals']) {
 			const n = dash.querySelector(selector);
 			if (n) details.append(n);
 		}
+		if (connection) details.append(connection);
 
+		/* Header + Compact Status Strip */
+		const homeHeader = el('section', 'rf-home-header');
+		const homeTitleBox = el('div', 'rf-home-title-box');
+		const homeSubtitle = el('p', 'rf-home-subtitle', '实时网络遥测与设备连接状态');
+		homeTitleBox.append(
+			el('h1', 'rf-home-h1', '网络概览'),
+			homeSubtitle
+		);
+		const homeCapsules = el('div', 'rf-home-capsules');
+		const syncPill = el('span', 'rf-home-pill');
+		syncPill.append(svgIcon('sync', 'rf-pill-icon'), el('span', '', '5s 实时同步'));
+		const ebpfPill = el('span', 'rf-home-pill is-ok');
+		const ebpfDot = el('i', 'rf-pill-dot');
+		const ebpfText = el('span', '', 'eBPF 采集检测中…');
+		ebpfPill.append(ebpfDot, ebpfText);
+		homeCapsules.append(syncPill, ebpfPill);
+		homeHeader.append(homeTitleBox, homeCapsules);
+
+		const statusStrip = el('section', 'rf-status-strip');
+		statusStrip.setAttribute('aria-label', '运行摘要');
+		const stripWan = el('span', 'rf-strip-item rf-strip-wan');
+		const stripWanDot = el('i', 'rf-strip-dot');
+		const stripWanText = el('span', '', '网络正常');
+		stripWan.append(stripWanDot, stripWanText);
+		const stripClients = el('span', 'rf-strip-item');
+		stripClients.append(svgIcon('devices', 'rf-strip-icon'));
+		const stripClientsText = el('span', '', '正在读取设备…');
+		stripClients.append(stripClientsText);
+		const stripUptime = el('span', 'rf-strip-item');
+		stripUptime.append(svgIcon('clock', 'rf-strip-icon'));
+		const stripUptimeText = el('span', '', '已运行 —');
+		stripUptime.append(stripUptimeText);
+		statusStrip.append(stripWan, el('i', 'rf-strip-sep'), stripClients, el('i', 'rf-strip-sep'), stripUptime);
+
+		/* Row 1: 4-Column Compact Hero KPI Strip */
 		const statsRow = live.querySelector('.zen-dash-traffic-stats');
 		const rxStat = statsRow.querySelector('.zen-dash-stat.rx');
 		const txStat = statsRow.querySelector('.zen-dash-stat.tx');
-		if (rxStat && txStat) statsRow.insertBefore(rxStat, txStat);
+		statsRow.remove();
 
 		for (const [stat, iconName, titleText, dirKey] of [
 			[rxStat, 'dl', '下载速率', 'rx'],
 			[txStat, 'ul', '上传速率', 'tx']
 		]) {
 			if (!stat) continue;
+			stat.classList.add('rf-kpi-card');
 			const k = stat.querySelector('.k');
 			if (k) {
 				k.textContent = '';
@@ -343,9 +392,9 @@ return baseclass.extend({
 			stat.append(peak);
 		}
 
-		const todayStat = el('div', 'zen-dash-stat rf-kpi-today');
+		const todayStat = el('div', 'zen-dash-stat rf-kpi-card rf-kpi-today');
 		const todayK = el('span', 'k');
-		todayK.append(svgIcon('chart', 'rf-kpi-icon rf-kpi-icon-dl'), document.createTextNode('今日累计'));
+		todayK.append(svgIcon('chart', 'rf-kpi-icon rf-kpi-icon-dl'), document.createTextNode('今日流量'));
 		const todayNum = el('span', 'rf-number', '—');
 		const todayUnit = el('small', 'rf-unit', '');
 		const todayVal = el('span', 'v');
@@ -356,10 +405,10 @@ return baseclass.extend({
 		todayDirs.append(todayDlSub, todayUlSub);
 		todayStat.append(todayK, todayVal, todayDirs);
 
-		const p2pStat = el('a', 'zen-dash-stat rf-kpi-p2p');
+		const p2pStat = el('a', 'zen-dash-stat rf-kpi-card rf-kpi-p2p');
 		p2pStat.href = analysisHref;
 		const p2pK = el('span', 'k');
-		p2pK.append(svgIcon('shield', 'rf-kpi-icon rf-kpi-icon-dl'), document.createTextNode('P2P 拦截'));
+		p2pK.append(svgIcon('shield', 'rf-kpi-icon rf-kpi-icon-p2p'), document.createTextNode('P2P 拦截'));
 		const p2pNum = el('span', 'rf-number', '—');
 		const p2pUnit = el('small', 'rf-unit', '');
 		const p2pVal = el('span', 'v');
@@ -367,22 +416,27 @@ return baseclass.extend({
 		const p2pMore = el('span', 'rf-kpi-sub rf-p2p-more', '查看明细 ›');
 		p2pStat.append(p2pK, p2pVal, p2pMore);
 
-		statsRow.append(todayStat, p2pStat);
+		const kpiStrip = el('section', 'rf-kpi-strip');
+		kpiStrip.setAttribute('aria-label', '核心流量指标');
+		kpiStrip.append(...[rxStat, txStat, todayStat, p2pStat].filter(Boolean));
 
-		const readings = el('div', 'rf-live-readings');
-		readings.append(statsRow);
-		live.append(readings, trend);
-
+		/* Row 2 Left: Compact Live Traffic Chart (with header legend + SVG X/Y axes) */
 		trend.querySelector('.zen-dash-svg').setAttribute('preserveAspectRatio', 'none');
-		for (const [selector, label] of [['.ul', '上传'], ['.dl', '下载']]) {
-			const item = trend.querySelector('.zen-dash-chart-legend ' + selector);
-			item.replaceChildren(item.querySelector('.swatch'), document.createTextNode(label));
+		const chartLegend = trend.querySelector('.zen-dash-chart-legend');
+		if (chartLegend) {
+			for (const s of [...chartLegend.children]) {
+				if (!s.classList.contains('dl') && !s.classList.contains('ul')) s.remove();
+			}
+			for (const [selector, label] of [['.dl', '下载'], ['.ul', '上传']]) {
+				const item = chartLegend.querySelector(selector);
+				if (item) item.replaceChildren(item.querySelector('.swatch') || el('span', 'swatch'), document.createTextNode(label));
+			}
+			const ulItem = chartLegend.querySelector('.ul');
+			const dlItem = chartLegend.querySelector('.dl');
+			if (dlItem && ulItem) chartLegend.insertBefore(dlItem, ulItem);
+			liveHeadRight.prepend(chartLegend);
 		}
-		const chartCaption = el('span', 'rf-chart-caption', '每 5 秒 · 最近 5 分钟');
-		trend.querySelector('.zen-dash-chart-legend').append(chartCaption);
-		const chartFoot = el('div', 'rf-chart-foot');
-		chartFoot.append(el('span', '', '5 分钟前'), el('span', '', '现在'));
-		live.append(chartFoot);
+		live.append(trend);
 
 		/* Keep hidden wan-share container mounted inside live (never inside [hidden] details). */
 		const shareSource = el('div');
@@ -390,127 +444,344 @@ return baseclass.extend({
 		shareSource.setAttribute('aria-hidden', 'true');
 		live.append(shareSource);
 
-		/* Left Card: 路由器状态 */
-		const router = el('section', 'rf-router');
-		router.setAttribute('aria-label', '路由器状态');
-		const routerHead = el('div', 'rf-router-head');
-		const routerTitleWrap = el('div', 'rf-router-title-wrap');
-		const routerTitle = el('h1', 'rf-router-title');
-		routerTitle.append(svgIcon('router', 'rf-head-icon'), document.createTextNode('路由器状态'));
-		const routerMeta = el('span', 'rf-router-meta');
-		routerTitleWrap.append(routerTitle, routerMeta);
-		routerHead.append(routerTitleWrap);
-
-		const syncMeta = () => {
-			const parts = ['host', 'firmware'].map(key => details.querySelector('[data-system="' + key + '"]')?.textContent.trim()).filter(v => v && v !== fmt.MISSING);
-			routerMeta.textContent = parts.join(' · ');
-			routerMeta.hidden = !parts.length;
+		const copyTextToClipboard = async (btn, getText) => {
+			const txt = String(getText() || '').trim();
+			if (!txt || txt === fmt.MISSING) return;
+			try {
+				await navigator.clipboard.writeText(txt);
+				btn.textContent = '已复制';
+			} catch {
+				btn.textContent = '失败';
+			}
+			setTimeout(() => (btn.textContent = '复制'), 1200);
 		};
-		new MutationObserver(syncMeta).observe(details, { subtree: true, childList: true, characterData: true });
-		syncMeta();
 
-		const connection = dash.querySelector('.zen-dash-connections');
+		const makeKvRow = (label, withCopy) => {
+			const row = el('div', 'rf-kv-row');
+			const k = el('span', 'rf-kv-key', label);
+			const v = el('div', 'rf-kv-val');
+			const line = el('div', 'rf-kv-line');
+			const valSpan = el('span', 'rf-kv-text', fmt.MISSING);
+			line.append(valSpan);
+			let copyBtn = null;
+			if (withCopy) {
+				copyBtn = el('button', 'rf-copy', '复制');
+				copyBtn.type = 'button';
+				copyBtn.setAttribute('aria-label', '复制 ' + label);
+				copyBtn.addEventListener('click', () => copyTextToClipboard(copyBtn, () => valSpan.textContent));
+				line.append(copyBtn);
+			}
+			const sub = el('div', 'rf-kv-sub');
+			sub.hidden = true;
+			v.append(line, sub);
+			row.append(k, v);
+			return { row, line, valSpan, copyBtn, sub };
+		};
+
+		/* Row 2 Right: Compact Internet / 上网信息 Card */
+		const netCard = el('section', 'rf-net-card');
+		netCard.setAttribute('aria-label', '上网信息');
+		const netHead = el('div', 'rf-card-head');
+		const netTitle = el('h2', 'rf-card-title');
+		netTitle.append(svgIcon('globe', 'rf-head-icon'), document.createTextNode('上网信息'));
 		const wanPill = el('div', 'rf-wan-pill');
 		const wanState = el('span', 'rf-wan-status');
-		wanState.append(el('span', '', 'WAN'), connection.querySelector('[data-connection="state"]'));
-		wanPill.append(wanState, connection.querySelector('[data-health-metric="latency"]'));
-		routerHead.append(wanPill);
+		const wanProtoLabel = el('span', 'rf-wan-proto');
+		if (wanStateNode) wanState.append(wanStateNode);
+		wanState.append(wanProtoLabel);
+		wanPill.append(wanState);
+		netHead.append(netTitle, wanPill);
 
-		const health = el('div', 'rf-health');
-		const gaugeSource = details.querySelector('.zen-dash-gauges');
-		const metrics = [];
-		for (const [key, label, iconName, toneCls] of [
-			['cpu', 'CPU', 'cpu', 'rf-kpi-icon-ul'],
-			['ram', '内存', 'ram', 'rf-kpi-icon-dl']
-		]) {
-			const item = el('span', 'rf-health-metric');
-			const labelWrap = el('span', 'rf-kpi-label');
-			labelWrap.append(svgIcon(iconName, 'rf-kpi-icon ' + toneCls), document.createTextNode(label));
-			const value = el('b', '', '—');
-			const bar = el('i', 'rf-health-fill');
-			const track = el('span', 'rf-health-track');
-			track.append(bar);
-			item.append(labelWrap, value, track);
-			health.append(item);
-			metrics.push({ key, value, bar });
-		}
-		function syncHealth() {
-			for (const { key, value, bar } of metrics) {
-				const source = gaugeSource.querySelector('[data-gauge="' + key + '"] text.pct');
-				value.textContent = source?.textContent || '—';
-				bar.style.width = Math.min(100, Math.max(0, parseFloat(value.textContent) || 0)) + '%';
-			}
-		}
-		new MutationObserver(syncHealth).observe(gaugeSource, { subtree: true, childList: true, characterData: true });
-		syncHealth();
+		const wanRow = makeKvRow('WAN IPv4', true);
+		const gwRow = makeKvRow('默认网关', false);
+		const latencyRow = makeKvRow('网关延迟', false);
+		const latencyPill = el('span', 'rf-latency-pill is-muted', '—');
+		latencyRow.line.replaceChildren(latencyPill);
+		const dnsRow = makeKvRow('DNS 服务器', false);
+		const dnsChips = el('div', 'rf-dns-chips');
+		dnsRow.line.replaceChildren(dnsChips);
+		const lanRow = makeKvRow('LAN 地址', true);
+		const wan6Row = makeKvRow('IPv6', true);
+		wan6Row.valSpan.classList.add('is-v6');
 
-		const tempMetric = connection.querySelector('[data-health-metric="temperature"]');
-		if (tempMetric) {
-			const lbl = tempMetric.querySelector('span:first-child');
-			if (lbl) {
-				lbl.className = 'rf-kpi-label';
-				lbl.prepend(svgIcon('temp', 'rf-kpi-icon rf-kpi-icon-ul'));
-			}
-			const sub = el('span', 'rf-kpi-sub rf-kpi-ok', '运行正常');
-			tempMetric.append(sub);
-			const tempStrong = tempMetric.querySelector('[data-health="temperature"]');
-			if (tempStrong) {
-				const syncTempState = () => {
-					const val = parseFloat(tempStrong.textContent);
-					const hot = Number.isFinite(val) && val >= 75;
-					sub.textContent = hot ? '温度偏高' : '运行正常';
-					sub.classList.toggle('rf-kpi-warn', hot);
-					sub.classList.toggle('rf-kpi-ok', !hot);
-				};
-				new MutationObserver(syncTempState).observe(tempStrong, { subtree: true, childList: true, characterData: true });
-				syncTempState();
-			}
-			health.append(tempMetric);
-		}
-		const connMetric = connection.querySelector('[data-health-metric="connections"]');
-		if (connMetric) {
-			const lbl = connMetric.querySelector('span:first-child');
-			if (lbl) {
-				lbl.className = 'rf-kpi-label';
-				lbl.prepend(svgIcon('conn', 'rf-kpi-icon rf-kpi-icon-dl'));
-			}
-			connMetric.append(el('span', 'rf-kpi-sub', '活跃会话'));
-			health.append(connMetric);
-		}
-		connection.querySelector('.zen-dash-health')?.remove();
+		const netKv = el('div', 'rf-net-kv');
+		netKv.append(wanRow.row, gwRow.row, latencyRow.row, dnsRow.row, lanRow.row, wan6Row.row);
+		netCard.append(netHead, netKv);
 
-		for (const key of ['wan', 'wan6', 'lan', 'uptime']) {
-			connection.querySelector('[data-connection="' + key + '"]').closest('.zen-dash-connection').dataset.connectionCard = key;
-		}
-		const ipv6 = connection.querySelector('[data-connection="wan6"]');
-		const ipv6Card = ipv6.closest('.zen-dash-connection');
-		const syncIPv6 = () => {
-			const available = ipv6.textContent.trim() !== fmt.MISSING && ipv6.textContent.trim() !== '';
-			ipv6Card.hidden = !available;
-			connection.classList.toggle('rf-has-ipv6', available);
-		};
-		new MutationObserver(syncIPv6).observe(ipv6, { subtree: true, childList: true, characterData: true });
-		syncIPv6();
+		const trafficRow = el('div', 'rf-row-traffic');
+		trafficRow.append(live, netCard);
 
-		for (const field of connection.querySelectorAll('[data-connection="wan"],[data-connection="wan6"],[data-connection="lan"]')) {
-			const button = el('button', 'rf-copy', '复制');
-			button.type = 'button';
-			button.setAttribute('aria-label', '复制 ' + field.previousElementSibling.textContent);
-			const line = el('div', 'rf-address-line');
-			field.before(line);
-			line.append(field, button);
-			button.addEventListener('click', async () => {
-				if (field.textContent === '—') return;
-				try {
-					await navigator.clipboard.writeText(field.textContent);
-					button.textContent = '已复制';
-				} catch {
-					button.textContent = '复制失败';
-				}
-				setTimeout(() => (button.textContent = '复制'), 1200);
+		/* Row 3 Left: Compact Router Status (Single-line Horizontal Bars + 3 Acceleration Pills) */
+		const sysCard = el('section', 'rf-sys-card');
+		sysCard.setAttribute('aria-label', '路由器状态');
+		const sysHead = el('div', 'rf-card-head');
+		const sysTitle = el('h2', 'rf-card-title');
+		sysTitle.append(svgIcon('router', 'rf-head-icon'), document.createTextNode('路由器状态'));
+		const connPill = el('button', 'rf-conn-badge');
+		connPill.type = 'button';
+		connPill.title = '点击查看实时连接监控';
+		const connBadgeText = el('span', '', '连接数 —');
+		connPill.append(svgIcon('conn', 'rf-conn-icon'), connBadgeText, el('span', 'rf-conn-chev', '›'));
+		connPill.addEventListener('click', () => {
+			conntrackModal.open({
+				devices: devicesModule.devs || [],
+				maxConnections: model.lastConnections?.connectionLimit || 65536,
+				lanIp: lanRow.valSpan.textContent,
+				wanIp: wanRow.valSpan.textContent
 			});
-		}
-		router.append(routerHead, health, connection);
+		});
+		sysHead.append(sysTitle, connPill);
+
+		const makeHBarRow = (tag, cls, label, toneCls, title) => {
+			const row = el(tag, 'rf-hbar-row ' + cls);
+			if (tag === 'button') row.type = 'button';
+			if (title) row.title = title;
+			const lbl = el('span', 'rf-hbar-label', label);
+			const val = el('strong', 'rf-hbar-val', '—');
+			const track = el('span', 'rf-hbar-track');
+			const fill = el('i', 'rf-hbar-fill ' + toneCls);
+			track.append(fill);
+			const meta = el('span', 'rf-hbar-meta', '—');
+			row.append(lbl, val, track, meta);
+			return { row, val, fill, meta };
+		};
+		const cpuBar = makeHBarRow('div', 'rf-hbar-cpu', 'CPU', 'is-accent');
+		const ramBar = makeHBarRow('div', 'rf-hbar-ram', '内存', 'is-dl');
+		const diskBar = makeHBarRow('button', 'rf-hbar-disk', '存储', 'is-ul', '点击查看存储详情');
+		diskBar.row.addEventListener('click', () => model.showDiskInfo?.());
+		const tempBar = makeHBarRow('div', 'rf-hbar-temp', '温度', 'is-ok');
+		const tempBadge = el('span', 'rf-meta-badge is-ok', '正常');
+		tempBar.meta.replaceWith(tempBadge);
+		tempBar.meta = tempBadge;
+
+		const hbars = el('div', 'rf-hbars');
+		hbars.append(cpuBar.row, ramBar.row, diskBar.row, tempBar.row);
+
+		/* 3 Kernel Acceleration Status Pills */
+		const makeAccelPill = (label) => {
+			const card = el('div', 'rf-accel-pill is-muted');
+			const lbl = el('span', 'rf-accel-label', label);
+			const val = el('span', 'rf-accel-val');
+			const dot = el('i', 'rf-accel-dot');
+			const txt = el('span', '', '检测中…');
+			val.append(dot, txt);
+			card.append(lbl, val);
+			return { card, txt };
+		};
+		const offloadPill = makeAccelPill('流量加速');
+		const ccPill = makeAccelPill('拥塞控制');
+		const fcPill = makeAccelPill('FullCone NAT');
+		const accelGrid = el('div', 'rf-accel-grid');
+		accelGrid.append(offloadPill.card, ccPill.card, fcPill.card);
+
+		sysCard.append(sysHead, hbars, accelGrid);
+
+		/* Row 3 Right: MaoFan-style Vertical RJ45 Physical Ports Card */
+		const portsSection = el('section', 'rf-ports');
+		portsSection.setAttribute('aria-label', '物理接口');
+		portsSection.hidden = true;
+		const portsHead = el('div', 'rf-card-head');
+		const portsTitleWrap = el('div', 'rf-ports-title-wrap');
+		const portsTitle = el('h2', 'rf-card-title');
+		portsTitle.append(svgIcon('port', 'rf-head-icon'), document.createTextNode('物理接口'));
+		const portsCount = el('span', 'rf-ports-count', '—');
+		portsTitleWrap.append(portsTitle, portsCount);
+		const portsLegend = el('div', 'rf-ports-legend');
+		const lgUp = el('span', 'rf-lg-item is-up');
+		lgUp.append(el('i'), document.createTextNode('已连接'));
+		const lgDown = el('span', 'rf-lg-item is-down');
+		lgDown.append(el('i'), document.createTextNode('未连接'));
+		portsLegend.append(lgUp, lgDown);
+		portsHead.append(portsTitleWrap, portsLegend);
+		const portsGrid = el('div', 'rf-port-grid');
+		portsSection.append(portsHead, portsGrid);
+
+		const statusRow = el('div', 'rf-row-status is-single');
+		statusRow.append(sysCard, portsSection);
+
+		const renderPorts = ports => {
+			if (!Array.isArray(ports) || !ports.length) {
+				portsSection.hidden = true;
+				statusRow.classList.add('is-single');
+				return;
+			}
+			const onlineCount = ports.filter(p => p.up).length;
+			portsCount.textContent = '已连接 ' + onlineCount + ' / ' + ports.length;
+			portsGrid.replaceChildren(...ports.map(p => {
+				const card = el('div', 'rf-port-card ' + (p.up ? 'is-up' : 'is-down'));
+				card.title = [p.role, p.name, p.up ? (p.speedLabel || '已连接') + (p.duplex === 'full' ? ' 全双工' : p.duplex === 'half' ? ' 半双工' : '') : '未连接', p.mac].filter(Boolean).join(' · ');
+				const box = el('div', 'rf-port-box');
+				box.append(svgIcon('port'));
+				box.append(el('span', 'rf-port-role ' + (p.role === 'WAN' ? 'is-wan' : 'is-lan'), p.role));
+				const name = el('strong', 'rf-port-name', p.name);
+				const speed = el('span', 'rf-port-speed', p.up ? (p.speedLabel || '已连接') : '未连接');
+				card.append(box, name, speed);
+				return card;
+			}));
+			portsSection.hidden = false;
+			statusRow.classList.remove('is-single');
+		};
+		model.onPortsUpdate = renderPorts;
+		if (Array.isArray(model.lastPorts) && model.lastPorts.length) renderPorts(model.lastPorts);
+
+		/* Sync hidden details telemetry into clean flat System & Network UI */
+		const setAccelState = (pill, tone, text, title) => {
+			pill.card.className = 'rf-accel-pill is-' + tone;
+			pill.txt.textContent = text;
+			if (title) pill.card.title = title;
+		};
+		let lastTrafficStatus = null;
+		const syncAccelPills = () => {
+			const st = lastTrafficStatus;
+			const tuning = model.lastTuning;
+			const fwOffload = tuning?.flowOffloadFallback;
+			if (st?.hardware_offload_active === true) {
+				setAccelState(offloadPill, 'warn', '硬件加速', '硬件流量分载运行中：流表转发绕过内核 TC，可能导致 eBPF 统计偏低或 P2P 严格模式失效');
+			} else if (st?.hardware_offload_requested === true || st?.offload === 'hw' || st?.offload === 'hardware' || fwOffload === 'hw') {
+				setAccelState(offloadPill, 'warn', '硬件加速', '防火墙已开启硬件流量分载，可能与 eBPF 统计存在兼容限制');
+			} else if (st?.offload === 'sw' || st?.offload === 'software' || fwOffload === 'sw') {
+				setAccelState(offloadPill, 'ok', '软件加速', '软件流量分载已启用（兼容 eBPF 流量统计与 P2P 控制）');
+			} else if (st?.offload === 'off' || st?.running === true || fwOffload === 'off') {
+				setAccelState(offloadPill, 'muted', '已关闭', '流量分载已关闭，eBPF 全量精准统计中');
+			} else {
+				setAccelState(offloadPill, 'muted', '检测中…', '');
+			}
+
+			const cc = tuning?.congestion;
+			if (!cc) {
+				setAccelState(ccPill, 'muted', tuning ? '默认' : '检测中…', '');
+			} else if (/^bbr/i.test(cc)) {
+				const ccText = cc === 'bbr' ? 'BBR 加速' : cc.toUpperCase() + ' 加速';
+				setAccelState(ccPill, 'ok', ccText, 'TCP 拥塞控制算法：' + cc);
+			} else {
+				setAccelState(ccPill, 'muted', cc.toUpperCase(), 'TCP 拥塞控制算法：' + cc);
+			}
+
+			const fc = tuning?.fullcone;
+			if (fc === 'on') {
+				setAccelState(fcPill, 'ok', '已开启', '防火墙 FullCone NAT (NAT1) 已开启');
+			} else if (fc === 'compat') {
+				setAccelState(fcPill, 'ok', '兼容模式', '防火墙 FullCone NAT（兼容模式）已开启');
+			} else if (fc === 'off') {
+				setAccelState(fcPill, 'muted', '未开启', '防火墙 FullCone NAT 未开启');
+			} else {
+				setAccelState(fcPill, 'muted', '检测中…', '');
+			}
+		};
+		model.onTuningUpdate = () => syncAccelPills();
+
+		const syncRouterTelemetry = () => {
+			const metaParts = ['host', 'firmware']
+				.map(key => details.querySelector('[data-system="' + key + '"]')?.textContent.trim())
+				.filter(v => v && v !== fmt.MISSING);
+			homeSubtitle.textContent = metaParts.length ? metaParts.join(' · ') : '实时网络遥测与设备连接状态';
+
+			const ifaceSel = details.querySelector('#zen-dash-iface');
+			const selText = ifaceSel?.selectedOptions?.[0]?.textContent?.trim() || '';
+			if (selText && ifaceSel?.value !== 'all') {
+				liveIfacePill.textContent = selText;
+				liveIfacePill.hidden = false;
+			} else {
+				liveIfacePill.hidden = true;
+			}
+
+			const syncBarFromGauge = (gaugeKey, target, usePairMeta) => {
+				const g = details.querySelector('[data-gauge="' + gaugeKey + '"]');
+				const pctText = g?.querySelector('text.pct')?.textContent?.trim() || '—';
+				const pctNum = Math.min(100, Math.max(0, parseFloat(pctText) || 0));
+				target.val.textContent = pctText;
+				target.fill.style.width = pctNum + '%';
+				const valTxt = g?.querySelector('.zen-dash-value')?.textContent?.trim();
+				const subTxt = g?.querySelector('.zen-dash-sub')?.textContent?.trim();
+				if (usePairMeta && valTxt && valTxt !== fmt.MISSING) {
+					const cleanTotal = subTxt && subTxt !== fmt.MISSING ? subTxt.replace(/^总计\s*|^共\s*|Total\s*/i, '').trim() : '';
+					target.meta.textContent = cleanTotal ? valTxt + ' / ' + cleanTotal : valTxt;
+				} else {
+					target.meta.textContent = (valTxt && valTxt !== fmt.MISSING) ? valTxt : '—';
+				}
+			};
+			syncBarFromGauge('cpu', cpuBar, false);
+			syncBarFromGauge('ram', ramBar, true);
+			syncBarFromGauge('disk', diskBar, true);
+
+			const connStrong = details.querySelector('[data-health="connections"]');
+			const connTxt = connStrong?.textContent?.trim() || '—';
+			const maxMatch = String(connStrong?.title || '').match(/\/\s*([\d,]+)/);
+			const maxStr = maxMatch ? Number(maxMatch[1].replace(/,/g, '')).toLocaleString() : '';
+			connBadgeText.textContent = '连接数 ' + connTxt + (maxStr ? ' / ' + maxStr : '');
+
+			const tempStrong = details.querySelector('[data-health="temperature"]');
+			const tempTxt = tempStrong?.textContent?.trim() || '—';
+			tempBar.val.textContent = tempTxt.replace(/\s+/g, '');
+			if (tempStrong?.title) tempBar.row.title = tempStrong.title;
+			const tempNum = parseFloat(tempTxt);
+			tempBar.fill.style.width = (Number.isFinite(tempNum) ? Math.min(100, Math.max(0, tempNum)) : 0) + '%';
+			if (!Number.isFinite(tempNum)) {
+				tempBadge.textContent = '未知';
+				tempBadge.className = 'rf-meta-badge is-muted';
+				tempBar.fill.className = 'rf-hbar-fill is-ok';
+			} else if (tempNum >= 75) {
+				tempBadge.textContent = '偏高';
+				tempBadge.className = 'rf-meta-badge is-warn';
+				tempBar.fill.className = 'rf-hbar-fill is-warn';
+			} else {
+				tempBadge.textContent = '正常';
+				tempBadge.className = 'rf-meta-badge is-ok';
+				tempBar.fill.className = 'rf-hbar-fill is-ok';
+			}
+
+			const upTxt = details.querySelector('[data-connection="uptime"]')?.textContent?.trim() || '—';
+			const upDetail = details.querySelector('[data-connection="uptime-detail"]')?.textContent?.trim() || '';
+			stripUptimeText.textContent = '已运行 ' + upTxt;
+			if (upDetail && upDetail !== fmt.MISSING) stripUptime.title = upDetail;
+
+			const wanIsDown = wanStateNode?.getAttribute('data-state') === 'down';
+			statusStrip.classList.toggle('is-down', wanIsDown);
+			stripWanText.textContent = wanIsDown ? 'WAN 未连接' : '网络正常';
+			wanPill.classList.toggle('is-down', wanIsDown);
+
+			const wanIp = details.querySelector('[data-connection="wan"]')?.textContent?.trim() || fmt.MISSING;
+			const wanDetail = details.querySelector('[data-connection="wan-detail"]')?.textContent?.trim() || '';
+			wanRow.valSpan.textContent = wanIp;
+			const protoMatch = wanDetail.split('·')[0]?.trim();
+			wanProtoLabel.textContent = protoMatch && protoMatch !== fmt.MISSING ? '· ' + protoMatch : '';
+			wanRow.row.title = wanDetail || '';
+			if (wanRow.copyBtn) wanRow.copyBtn.hidden = !wanIp || wanIp === fmt.MISSING;
+
+			const gwTxt = details.querySelector('[data-network-extra="gateway"]')?.textContent?.trim() || '';
+			gwRow.row.hidden = !gwTxt || gwTxt === fmt.MISSING;
+			gwRow.valSpan.textContent = gwTxt || fmt.MISSING;
+
+			const latEl = details.querySelector('[data-health="latency"]');
+			const latTxt = latEl?.textContent?.trim() || fmt.MISSING;
+			const latState = latEl?.getAttribute('data-state') || 'unavailable';
+			latencyPill.textContent = latTxt;
+			latencyPill.className = 'rf-latency-pill ' + (latState === 'ok' ? 'is-ok' : (latState === 'timeout' ? 'is-warn' : 'is-muted'));
+			if (latEl?.title) latencyPill.title = latEl.title;
+
+			const dnsRaw = details.querySelector('[data-network-extra="dns"]')?.textContent?.trim() || '';
+			const dnsList = dnsRaw && dnsRaw !== fmt.MISSING ? dnsRaw.split(/[\s,]+/).filter(Boolean) : [];
+			dnsRow.row.hidden = !dnsList.length;
+			dnsChips.replaceChildren(...dnsList.map(ip => el('span', 'rf-dns-chip', ip)));
+
+			const lanIp = details.querySelector('[data-connection="lan"]')?.textContent?.trim() || fmt.MISSING;
+			const lanDetail = details.querySelector('[data-connection="lan-detail"]')?.textContent?.trim() || '';
+			lanRow.valSpan.textContent = lanIp;
+			lanRow.sub.textContent = lanDetail && lanDetail !== fmt.MISSING ? lanDetail : '';
+			lanRow.sub.hidden = !lanRow.sub.textContent;
+			if (lanRow.copyBtn) lanRow.copyBtn.hidden = !lanIp || lanIp === fmt.MISSING;
+
+			const wan6Ip = details.querySelector('[data-connection="wan6"]')?.textContent?.trim() || '';
+			const wan6Detail = details.querySelector('[data-connection="wan6-detail"]')?.textContent?.trim() || '';
+			const hasV6 = Boolean(wan6Ip && wan6Ip !== fmt.MISSING);
+			wan6Row.row.hidden = !hasV6;
+			wan6Row.valSpan.textContent = hasV6 ? wan6Ip : fmt.MISSING;
+			wan6Row.sub.textContent = hasV6 && wan6Detail && wan6Detail !== fmt.MISSING ? wan6Detail : '';
+			wan6Row.sub.hidden = !wan6Row.sub.textContent;
+		};
+		new MutationObserver(syncRouterTelemetry).observe(details, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'title', 'data-state'] });
+		syncRouterTelemetry();
+		syncAccelPills();
 
 		const devicePlaceholder = el('section', 'zen-dash-panel zen-dash-devices-placeholder');
 		const deviceStatus = el('div', 'zen-skeleton-group');
@@ -526,27 +797,25 @@ return baseclass.extend({
 		details.hidden = true;
 		details.setAttribute('aria-hidden', 'true');
 
-		const homeHeader = el('section', 'rf-home-header');
-		const homeTitleBox = el('div', 'rf-home-title-box');
-		homeTitleBox.append(
-			el('h1', 'rf-home-h1', '网络概览'),
-			el('p', 'rf-home-subtitle', '实时网络遥测与设备连接状态')
-		);
-		const homeCapsules = el('div', 'rf-home-capsules');
-		const syncPill = el('span', 'rf-home-pill');
-		syncPill.append(svgIcon('sync', 'rf-pill-icon'), el('span', '', '5s 实时同步'));
-		const ebpfPill = el('span', 'rf-home-pill is-ok');
-		const ebpfDot = el('i', 'rf-pill-dot');
-		const ebpfText = el('span', '', 'eBPF 采集检测中…');
-		ebpfPill.append(ebpfDot, ebpfText);
-		homeCapsules.append(syncPill, ebpfPill);
-		homeHeader.append(homeTitleBox, homeCapsules);
-
 		const diagBanner = el('section', 'zen-diag-banner');
 		diagBanner.hidden = true;
 		diagBanner.setAttribute('role', 'status');
 
-		dash.replaceChildren(homeHeader, diagBanner, router, live, devicePlaceholder, details);
+		dash.replaceChildren(homeHeader, statusStrip, diagBanner, kpiStrip, trafficRow, statusRow, devicePlaceholder, details);
+
+		dash._syncOnlineClients = devicesEl => {
+			const countNode = devicesEl?.querySelector('.zen-dash-dev-count');
+			const updateCount = () => {
+				const txt = countNode?.textContent?.trim() || '';
+				const m = txt.match(/(\d+)\s*台在线/);
+				if (m) stripClientsText.textContent = m[1] + ' 台在线设备';
+				else if (txt) stripClientsText.textContent = txt;
+			};
+			if (countNode) {
+				new MutationObserver(updateCount).observe(countNode, { subtree: true, childList: true, characterData: true });
+				updateCount();
+			}
+		};
 
 		const DIAG_DISMISS_KEY = 'zen-diag-hfo-dismissed';
 		const renderDiagBanner = (kind, onRetry) => {
@@ -613,6 +882,8 @@ return baseclass.extend({
 			try {
 				const st = await callStatus();
 				if (!dash.isConnected) return;
+				lastTrafficStatus = st || null;
+				syncAccelPills();
 				if (!st || st.running === false) {
 					renderDiagBanner('offline', checkEnvironment);
 					return;
@@ -726,6 +997,7 @@ return baseclass.extend({
 				devicesNode = devices;
 				devicePlaceholder.replaceWith(devices);
 				decorateDevices(devices, syncDeviceUsage);
+				dash._syncOnlineClients?.(devices);
 			}).catch(error => console.warn('zen-console-devices', error));
 
 			const redraw = () => {

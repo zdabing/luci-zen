@@ -9,6 +9,7 @@
 'require view.zen.zen-device-controls as controls';
 'require view.zen.zen-select as picker';
 'require view.zen.zen-connection-info as connectionInfo';
+'require view.zen.zen-conntrack-modal as conntrackModal';
 
 /*
  * view.zen.zen-devices — 首页“设备流量”模块。
@@ -64,7 +65,9 @@ function setText(el, s) {
 }
 
 function devName(d) {
-	return identity.displayName(d, d.ip4 || d.ip6 || d.mac);
+	if (identity && typeof identity.displayName === 'function')
+		return identity.displayName(d, d.ip4 || d.ip6 || d.mac);
+	return d.name || d.ip4 || d.ip6 || d.mac || '';
 }
 
 function connText(d) {
@@ -455,6 +458,7 @@ return baseclass.extend({
 		this.detailRates = rates;
 		this.detailDialog = panel.open({ title: devName(d), subtitle: d.mac, content: [rates, facts], actions: [
 			E('button', { type: 'button', 'class': 'cbi-button', click: () => { panel.close(); identity.edit(ent.d, () => this.render(this.devs || [])); } }, [_('Device identity')]),
+			E('button', { type: 'button', 'class': 'cbi-button cbi-button-action', 'data-ct-btn': '1', click: () => { panel.close(); conntrackModal.open({ devices: this.devs || [], initialMac: d.mac, initialIp: d.ip4 || d.ip6, initialName: devName(d) }); } }, ['查看实时连接']),
 			E('a', { 'class': 'cbi-button cbi-button-action', href: historyUrl + (historyUrl.includes('?') ? '&' : '?') + 'mac=' + encodeURIComponent(d.mac) + '#device-hourly' }, [_('History analysis')])
 		], onClose: () => {
 			ent.li.classList.remove('open'); ent.li.setAttribute('aria-expanded', 'false');

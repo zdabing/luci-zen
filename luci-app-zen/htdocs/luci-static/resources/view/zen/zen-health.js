@@ -86,8 +86,19 @@ function pingResult(result, target = PROBE) {
 	return { state: Number(result.code) === 1 ? 'timeout' : 'unavailable', target };
 }
 
+function parseFirewallTuning(config) {
+	const sections = Object.values((config && (config.values || config)) || {});
+	const def = sections.find(s => s && s['.type'] === 'defaults') || {};
+	const fc = String(def.fullcone ?? '').trim();
+	const fullcone = fc === '1' ? 'on' : fc === '2' ? 'compat' : 'off';
+	const hw = String(def.flow_offloading_hw ?? '').trim() === '1';
+	const sw = String(def.flow_offloading ?? '').trim() === '1';
+	const flowOffloadFallback = hw ? 'hw' : sw ? 'sw' : 'off';
+	return { fullcone, flowOffloadFallback };
+}
+
 return baseclass.extend({
-	prefixes, dhcpUsage, pingResult,
+	prefixes, dhcpUsage, pingResult, parseFirewallTuning,
 	async temperature() {
 		if (this.tempSensor) {
 			const raw = await safe(() => fs.read(this.tempSensor.path));
@@ -181,6 +192,29 @@ return baseclass.extend({
 			})
 			.finally(() => { this.latencyPending = null; });
 		return this.latencyPending;
+	},
+	async readCongestionControl() {
+		const now = Date.now();
+		const due = this.lastCc == null || now - this.lastCc >= INTERVAL || now < this.lastCc;
+		if (!due) return this.ccValue ?? null;
+		if (this.ccPending) return this.ccPending;
+		this.lastCc = now;
+		this.ccPending = safe(() => fs.read('/proc/sys/net/ipv4/tcp_congestion_control'))
+			.then(raw => {
+				const cc = String(raw || '').trim().toLowerCase();
+				this.ccValue = cc || null;
+				return this.ccValue;
+			})
+			.catch(() => this.ccValue ?? null)
+			.finally(() => { this.ccPending = null; });
+		return this.ccPending;
+	},
+	async readKernelTuning(firewallConfig) {
+		const [congestion, fw] = await Promise.all([
+			this.readCongestionControl(),
+			Promise.resolve(parseFirewallTuning(firewallConfig))
+		]);
+		return { congestion, ...fw };
 	},
 	async read(wanUp) {
 		const [conns, temperature, latency] = await Promise.all([

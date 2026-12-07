@@ -103,6 +103,11 @@
 			const span = button.querySelector('.zen-mode-label');
 			if (span) span.textContent = tr(isDark ? 'Light mode' : 'Dark mode');
 		}
+		for (const button of document.querySelectorAll('.zen-side-mode-btn[data-side-mode]')) {
+			const active = button.dataset.sideMode === (isDark ? 'dark' : 'light');
+			button.classList.toggle('is-active', active);
+			button.setAttribute('aria-pressed', String(active));
+		}
 	}
 	function apply() {
 		const scheme = state.mode === 'auto' ? (media && media.matches ? 'dark' : 'light') : state.mode;
@@ -283,6 +288,15 @@
 	document.addEventListener('click', event => {
 		const toggle = event.target.closest && event.target.closest('.zen-mode-toggle');
 		if (toggle) { event.preventDefault(); set({ mode: root.dataset.theme === 'dark' ? 'light' : 'dark' }); return; }
+		const sideMode = event.target.closest && event.target.closest('.zen-side-mode-btn[data-side-mode]');
+		if (sideMode) {
+			event.preventDefault();
+			const targetMode = document.body.classList.contains('sidebar-collapsed')
+				? (root.dataset.theme === 'dark' ? 'light' : 'dark')
+				: sideMode.dataset.sideMode;
+			set({ mode: targetMode });
+			return;
+		}
 		const trigger = event.target.closest && event.target.closest('.zen-appearance-trigger');
 		if (trigger && !trigger.classList.contains('zen-settings-link')) { event.preventDefault(); open(trigger); }
 	});

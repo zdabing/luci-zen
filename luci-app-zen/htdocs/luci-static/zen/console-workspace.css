@@ -675,6 +675,7 @@
 
 /* Home dashboard: redesigned symmetric hero + aligned device table */
 :root.zen-console #zen-dashboard[data-home-layout="split"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] > * { min-width: 0; max-width: 100%; }
 :root.zen-console .rf-home-header {
   grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
   flex-wrap: wrap; gap: 10px 16px; margin: 2px 2px 2px;
@@ -702,127 +703,368 @@
 :root.zen-console .rf-home-pill.is-error { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-line); }
 :root.zen-console .rf-home-pill.is-error .rf-pill-dot { background: var(--danger); }
 
-:root.zen-console #zen-dashboard[data-home-layout="split"] > :is(.rf-router, .rf-live) {
-  container-type: inline-size; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
-  padding: 20px 22px; background: var(--bg-panel); border: 1px solid var(--line);
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+  padding: 8px 14px; border-radius: 11px;
+  background: color-mix(in srgb, var(--ok) 11%, var(--bg-panel));
+  border: 1px solid color-mix(in srgb, var(--ok) 26%, var(--line));
+  font-size: 12.5px; font-weight: 550; color: var(--text);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip.is-down {
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-item {
+  display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); white-space: nowrap;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-wan {
+  color: var(--ok); font-weight: 650;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip.is-down .rf-strip-wan { color: var(--danger); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); flex: none;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip.is-down .rf-strip-dot {
+  background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-icon { width: 13px; height: 13px; color: var(--text-secondary); flex: none; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-sep {
+  width: 1px; height: 12px; background: color-mix(in srgb, var(--text-muted) 30%, transparent); flex: none;
+}
+
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-card {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 5px;
+  min-width: 0; min-height: 92px; padding: 14px 18px; margin: 0;
+  background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card); text-align: left; text-decoration: none; color: inherit;
+  transition: border-color .15s, transform .15s;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip a.rf-kpi-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-card .k {
+  display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 550;
+  line-height: 1.3; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-card.rx .k { color: var(--dl); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-card.tx .k { color: var(--ul); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-card .v {
+  display: flex; align-items: baseline; gap: 5px; margin: 0; padding: 0; color: var(--text);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-number {
+  font-size: 25px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; color: var(--text);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-unit {
+  font-size: 13px !important; font-weight: 500; color: var(--text-secondary);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-p2p .rf-number { color: var(--danger); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-icon-p2p { color: var(--danger); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip :is(.rf-kpi-sub, .rf-peak) {
+  margin: 0; font-size: 11.5px; line-height: 1.3; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-today-dirs { display: flex; align-items: center; gap: 8px; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-today-dirs .rf-down { color: var(--dl); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-today-dirs .rf-up { color: var(--ul); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-p2p .rf-p2p-more { color: var(--accent-strong); font-weight: 550; }
+
+/* Shared Row Grid + Compact Card Chrome */
+:root.zen-console #zen-dashboard[data-home-layout="split"] :is(.rf-row-traffic, .rf-row-status) {
+  display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: stretch;
+  min-width: 0; max-width: 100%;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-row-status.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] :is(.rf-live, .rf-net-card, .rf-sys-card, .rf-ports) {
+  grid-area: auto !important; grid-column: auto !important; grid-row: auto !important;
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 100%; overflow: hidden; margin: 0;
+  padding: 18px 20px; background: var(--bg-panel); border: 1px solid var(--line);
   border-radius: var(--radius-card); box-shadow: var(--shadow-card);
 }
-:root.zen-console[data-skin="apple"] #zen-dashboard[data-home-layout="split"] > :is(.rf-router, .rf-live, .zen-dash-devices) { box-shadow: none; }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-head-icon { width: 16px; height: 16px; flex: none; color: var(--accent-strong); }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-icon { width: 14px; height: 14px; flex: none; }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-icon-dl { color: var(--dl); }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-icon-ul { color: var(--ul); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin: 0; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router-title { display: inline-flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 650; letter-spacing: -.01em; line-height: 1.3; margin: 0; padding: 0; border: 0; color: var(--text); white-space: nowrap; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router-title .rf-head-icon { align-self: center; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router-meta {
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 12px; flex-wrap: wrap; margin: 0;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-card-title {
+  display: inline-flex; align-items: center; gap: 7px; font-size: 16.5px; font-weight: 650;
+  letter-spacing: -.01em; line-height: 1.3; margin: 0; padding: 0; border: 0; color: var(--text); white-space: nowrap;
+}
+
+/* Row 2 Left: Compact Realtime Traffic Chart (Matched ~295px Height) */
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-traffic-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 0;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live h3 {
+  display: inline-flex; align-items: center; gap: 7px; font-size: 16.5px !important; font-weight: 650; line-height: 1.3; margin: 0;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-actions {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-actions .zen-dash-chart-legend {
+  display: inline-flex; align-items: center; gap: 12px; margin: 0; padding: 0; font-size: 12px; color: var(--text-secondary);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-actions .zen-dash-chart-legend > span {
+  display: inline-flex; align-items: center; gap: 5px; margin: 0;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-actions .zen-dash-chart-legend .swatch {
+  display: inline-block; flex: none; width: 12px; height: 3px; border-radius: 2px; border: 0 !important;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-actions .zen-dash-chart-legend .dl .swatch { background: var(--dl); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-actions .zen-dash-chart-legend .ul .swatch { background: var(--ul); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-iface {
   display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
-  background: var(--bg-nested); border: 1px solid var(--line);
-  font-size: 11.5px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px;
+  background: var(--bg-nested); border: 1px solid var(--line); font-family: var(--mono);
+  font-size: 11px; font-weight: 550; color: var(--text-secondary); white-space: nowrap;
 }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router-meta[hidden] { display: none; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-wan-pill {
-  padding: 4px 11px; border-radius: 999px;
-  background: var(--ok-soft); border: 1px solid color-mix(in srgb, var(--ok) 22%, transparent);
-  margin-left: auto; font-size: 12px; font-weight: 600; gap: 8px;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-wan-pill [data-health-metric="latency"] { padding-left: 8px; }
-
-/* Independent pure-white 2x2 KPI micro-cards (left 4-in-row Router Status & right 2x2 Live Traffic) */
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-health {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0;
-  border: 0; border-radius: 0; background: transparent; overflow: visible;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-traffic-stats {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0;
-  border: 0; border-radius: 0; background: transparent; overflow: visible;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-stat {
-  min-height: 82px; padding: 12px 14px;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .rf-kpi-p2p .rf-number {
-  color: var(--danger);
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-health > *,
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-stat {
-  display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 4px;
-  grid-column: auto; grid-row: auto;
-  min-width: 0; min-height: 84px; padding: 11px 12px; margin: 0;
-  border: 1px solid var(--line); border-radius: var(--radius-micro);
-  background: var(--bg-panel); box-shadow: none; text-align: left; text-decoration: none; color: inherit;
-  transition: border-color .15s;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] :is(.rf-health .rf-kpi-label, .rf-live .zen-dash-stat .k) {
-  display: flex; align-items: center; gap: 5px; margin: 0; font-size: 12px; font-weight: 500;
-  line-height: 1.3; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-stat.rx .k { color: var(--dl); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-stat.tx .k { color: var(--ul); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-health :is(b, strong[data-health]),
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-stat .v {
-  display: flex; align-items: baseline; gap: 4px; margin: 0; padding: 0;
-  font-size: 18px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em;
-  color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-stat.rx .v { color: var(--text); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-stat.tx .v { color: var(--text); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .rf-number { font-size: 18px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; color: var(--text); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .rf-unit { font-size: 12px !important; font-weight: 450; color: var(--text-secondary); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-health .rf-health-track { display: block; width: 100%; height: 5px; margin: 4px 0 2px; border-radius: 999px; background: color-mix(in srgb, var(--line) 85%, transparent); overflow: hidden; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-health .rf-health-metric:first-child .rf-health-fill { background: var(--ul); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-health .rf-health-metric:nth-child(2) .rf-health-fill { background: var(--dl); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] :is([data-health-metric="temperature"], [data-health-metric="connections"]) .zen-dash-health-track { display: none; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] :is(.rf-kpi-sub, .rf-live .rf-peak) {
-  margin: 0; font-size: 11px; line-height: 1.3; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-ok { color: var(--ok); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-warn { color: var(--warn); font-weight: 600; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-today-dirs { display: flex; align-items: center; gap: 6px; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-today-dirs .rf-down { color: var(--dl); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-today-dirs .rf-up { color: var(--ul); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-p2p:hover {
-  background: var(--bg-panel); border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-p2p .rf-p2p-more { color: var(--accent-strong); font-weight: 500; }
-
-/* Independent pure-white 2x2 network micro-cards inside Router Status */
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections,
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections.rf-has-ipv6 {
-  flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 0;
-  border: 0; border-radius: 0; background: transparent; overflow: visible;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connection {
-  padding: 12px 14px; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-micro); background: var(--bg-panel); box-shadow: none;
-}
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router [data-connection-card="wan6"],
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router [data-connection-card="uptime"] { order: 0; grid-column: auto; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connection-label { font-size: 12px; color: var(--text-secondary); }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connection strong { font-size: 14px; font-weight: 650; line-height: 1.35; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router [data-connection="wan6"] { font-size: 12px; letter-spacing: -0.02em; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connection-note { font-size: 11px; margin-top: auto; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-copy { min-height: 26px; padding: 2px 8px; font-size: 11px; line-height: 18px; }
-
-/* Live traffic card header & chart */
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-traffic-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live h3 { display: inline-flex; align-items: center; gap: 7px; font-size: 17px !important; font-weight: 650; line-height: 1.3; margin: 0; }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-link { font-size: 12px; font-weight: 600; color: var(--accent-strong); text-decoration: none; white-space: nowrap; }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live-link:hover { text-decoration: underline; }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-trend {
-  flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
-  padding: 12px 14px 10px; border: 1px solid var(--line); border-radius: var(--radius-micro); background: var(--bg-micro);
+  grid-area: auto !important; flex: none; display: flex; flex-direction: column;
+  padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent !important; box-shadow: none;
 }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-chart { flex: 1; height: 148px !important; min-height: 148px !important; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .rf-chart-foot { margin-top: -4px; padding: 0 2px; font-size: 11px; color: var(--text-muted); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-chart {
+  flex: none; height: 205px !important; min-height: 205px !important; width: 100%; margin: 0;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-svg text {
+  display: block !important; fill: var(--text-muted); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-svg .grid line {
+  stroke: var(--line); stroke-dasharray: 3 4; stroke-opacity: .85;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-svg .line.rx {
+  stroke: var(--dl); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-svg .line.tx {
+  stroke: var(--ul); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-svg .fill.rx {
+  fill: url(#zen-fill-rx); opacity: 1;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-svg .fill.tx {
+  fill: url(#zen-fill-tx); opacity: 1;
+}
 
-/* Container folding inside top hero cards */
-@container (max-width: 460px) {
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-health,
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-traffic-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Row 2 Right: Clean Flat Internet Info Card */
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-wan-pill {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+  background: var(--ok-soft); border: 1px solid color-mix(in srgb, var(--ok) 24%, transparent);
+  margin-left: auto; font-size: 11.5px; font-weight: 600; color: var(--ok);
 }
-@container (max-width: 390px) {
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections,
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections.rf-has-ipv6 { grid-template-columns: minmax(0, 1fr); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-wan-pill.is-down {
+  background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-wan-pill .zen-dash-connection-state {
+  margin: 0; padding: 0; background: none; color: inherit; font-size: inherit; font-weight: 650;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-wan-proto { color: inherit; opacity: .9; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-net-kv {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: auto; min-width: 0;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0;
+  padding: 6.5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-row:last-child { border-bottom: 0; padding-bottom: 0; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-key {
+  font-size: 12px; color: var(--text-secondary); line-height: 22px; flex: none;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-val {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: end; min-width: 0; flex: 1;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-line {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; min-width: 0; max-width: 100%;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-text {
+  font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--text);
+  min-width: 0; overflow-wrap: anywhere; word-break: break-all; text-align: right; line-height: 1.4;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-text.is-v6 { font-size: 11.5px; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-sub {
+  font-size: 11px; color: var(--text-muted); text-align: right; overflow-wrap: anywhere;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-latency-pill {
+  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+  font-family: var(--mono); font-size: 11.5px; font-weight: 650;
+  background: var(--bg-nested); color: var(--text-secondary);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-latency-pill.is-ok { background: var(--ok-soft); color: var(--ok); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-latency-pill.is-warn { background: var(--warn-soft); color: var(--warn); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-dns-chips {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-dns-chip {
+  font-family: var(--mono); font-size: 11px; font-weight: 550; padding: 2px 7px;
+  border-radius: 6px; background: var(--bg-nested); border: 1px solid var(--line); color: var(--text);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-copy {
+  min-height: 22px; height: auto; padding: 1px 7px; font-size: 11px; line-height: 18px;
+}
+
+/* Row 3 Left: MaoFan-Style Horizontal Bars + 3 Kernel Acceleration Pills */
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-badge {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; height: auto; padding: 3px 10px; margin: 0;
+  border-radius: 999px; background: var(--bg-nested); border: 1px solid var(--line); box-shadow: none;
+  font-size: 11.5px; font-weight: 600; color: var(--text-secondary); text-decoration: none;
+  font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-badge:hover {
+  border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-badge:hover .rf-conn-icon { color: var(--accent-strong); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-chev {
+  font-size: 13px; line-height: 1; opacity: .75; margin-left: 1px;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-icon { width: 13px; height: 13px; color: var(--text-secondary); flex: none; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbars {
+  display: grid; gap: 9px;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-row {
+  display: grid; grid-template-columns: 38px 52px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  width: 100%; min-height: 24px; padding: 0; margin: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; text-align: left; font: inherit; color: inherit;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] button.rf-hbar-row { cursor: pointer; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] button.rf-hbar-row:hover {
+  border: 0; background: transparent; box-shadow: none;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] button.rf-hbar-row:hover .rf-hbar-label { color: var(--accent-strong); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-label {
+  font-size: 12.5px; font-weight: 550; color: var(--text-secondary); white-space: nowrap;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-val {
+  font-size: 13.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-track {
+  display: block; width: 100%; height: 6px; border-radius: 999px; background: var(--progress-track); overflow: hidden;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill {
+  display: block; height: 100%; border-radius: 999px; transition: width .25s ease;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill.is-accent { background: var(--accent); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill.is-dl { background: var(--dl); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill.is-ul { background: var(--ul); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill.is-ok { background: var(--ok); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill.is-warn { background: var(--warn); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-meta {
+  font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-meta-badge {
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; justify-self: end;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-meta-badge.is-ok { background: var(--ok-soft); color: var(--ok); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-meta-badge.is-warn { background: var(--warn-soft); color: var(--warn); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-meta-badge.is-muted { background: var(--bg-nested); color: var(--text-muted); }
+
+/* 3 Kernel Acceleration Status Pills */
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  border-top: 1px solid var(--line); padding-top: 11px; margin-top: auto;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill {
+  display: grid; gap: 3px; padding: 8px 10px; border-radius: 11px;
+  border: 1px solid var(--line); background: var(--bg-nested); min-width: 0;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-label {
+  font-size: 11px; font-weight: 500; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-val {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650;
+  color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--text-muted);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-ok {
+  background: color-mix(in srgb, var(--ok) 11%, var(--bg-panel));
+  border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-ok .rf-accel-label {
+  color: color-mix(in srgb, var(--ok) 72%, var(--text-secondary));
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-ok .rf-accel-val { color: var(--ok); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-ok .rf-accel-dot {
+  background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-warn {
+  background: color-mix(in srgb, var(--warn) 12%, var(--bg-panel));
+  border-color: color-mix(in srgb, var(--warn) 36%, var(--line));
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-warn .rf-accel-label {
+  color: color-mix(in srgb, var(--warn) 72%, var(--text-secondary));
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-warn .rf-accel-val { color: var(--warn); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-warn .rf-accel-dot { background: var(--warn); }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-muted .rf-accel-val { color: var(--text-secondary); }
+
+/* Row 3 Right: MaoFan-Style Vertical RJ45 Physical Ports Card */
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-ports-title-wrap {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-ports-count {
+  padding: 2px 8px; border-radius: 999px; background: var(--bg-nested); border: 1px solid var(--line);
+  font-size: 11px; font-weight: 550; color: var(--text-secondary);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-ports-legend {
+  display: inline-flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-muted);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-lg-item {
+  display: inline-flex; align-items: center; gap: 4px;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-lg-item i {
+  width: 6px; height: 6px; border-radius: 2px; background: var(--text-muted); opacity: .5;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-lg-item.is-up i {
+  background: var(--ok); opacity: 1;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 10px; align-content: center; flex: 1;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  padding: 12px 8px; border-radius: 12px; background: var(--bg-nested);
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); text-align: center;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-card.is-up {
+  background: color-mix(in srgb, var(--ok) 4%, var(--bg-panel));
+  border-color: color-mix(in srgb, var(--ok) 24%, var(--line));
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-box {
+  position: relative; display: grid; place-items: center; width: 44px; height: 44px;
+  border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg-panel); color: var(--text-muted);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-card.is-up .rf-port-box {
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--line));
+  background: var(--ok-soft); color: var(--ok);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-box svg { width: 20px; height: 20px; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-role {
+  position: absolute; top: -5px; right: -6px;
+  font-size: 9px; font-weight: 750; padding: 1px 4px; border-radius: 5px; letter-spacing: .02em;
+  border: 1px solid var(--bg-panel);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-role.is-wan {
+  background: var(--accent); color: var(--on-accent);
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-role.is-lan {
+  background: var(--ok); color: #ffffff;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-name {
+  font-family: var(--mono); font-size: 12px; font-weight: 650; color: var(--text); margin-top: 2px;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-speed {
+  font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums;
+}
+:root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-card.is-up .rf-port-speed {
+  color: var(--ok); font-weight: 650;
 }
 
 /* Connected Devices: quick pills + search + aligned 7-column table */
@@ -953,9 +1195,13 @@
 .zen-console .zen-dash-dev-session:not(:empty)::before { content: '· '; color: var(--text-muted); }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-dash-dev-row.is-offline .zen-dash-dev-session { display: none; }
 
-@media (min-width: 1080px) {
-  :root.zen-console #zen-dashboard[data-home-layout="split"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] > :not(.rf-router):not(.rf-live) { grid-column: 1 / -1 !important; }
+@media (max-width: 1160px) {
+  :root.zen-console #zen-dashboard[data-home-layout="split"] :is(.rf-row-traffic, .rf-row-status) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 960px) {
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1023px) {
   :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-dash-dev-columns { display: none; }
@@ -980,9 +1226,13 @@
   :root.zen-console .rf-home-h1 { font-size: 20px; }
   :root.zen-console .rf-home-subtitle { display: none; }
   :root.zen-console .rf-home-pill { min-height: 28px; padding: 4px 10px; font-size: 11px; }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] > :is(.rf-router, .rf-live) { padding: 16px; }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-health,
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-traffic-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip { gap: 6px 10px; font-size: 12px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip { gap: 10px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-card { padding: 13px 14px; min-height: 86px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-number { font-size: 21px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] :is(.rf-live, .rf-net-card, .rf-sys-card, .rf-ports) { padding: 15px 16px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-live .zen-dash-chart { height: 185px !important; min-height: 185px !important; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-row { grid-template-columns: 36px 46px minmax(0, 1fr) auto; gap: 8px; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-dash-devices { padding: 16px; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-device-toolbar { width: 100%; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-dev-quick-pills { width: 100%; margin-right: 0; }
@@ -992,9 +1242,15 @@
   :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-device-toolbar .zen-picker-trigger { height: 42px; min-height: 42px; font-size: 13px; }
 }
 @media (max-width: 599px) {
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections,
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections.rf-has-ipv6 { grid-template-columns: minmax(0, 1fr); }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-copy { min-height: 40px; padding: 4px 10px; font-size: 12px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-sep { display: none; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip { gap: 6px 14px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill { padding: 8px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-val { font-size: 11.5px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-copy { min-height: 28px; padding: 2px 9px; font-size: 11.5px; }
+}
+@media (max-width: 420px) {
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-dash-dev-row { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
@@ -1032,29 +1288,6 @@
   .zen-mobile-tabbar a[aria-current="page"] { color: var(--accent); font-weight: 650; }
   .zen-mobile-tabbar a:active { background: var(--accent-soft); }
 
-  /* Keep 2x2 Pure-White Micro-Cards on smartphone viewports (except <= 359px) */
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections,
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections.rf-has-ipv6 {
-    grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
-  }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connection {
-    padding: 12px; gap: 6px;
-  }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connection strong {
-    font-size: 13px;
-  }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router [data-connection="wan6"] {
-    font-size: 11.5px;
-  }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-copy {
-    min-height: 28px; padding: 2px 8px; font-size: 11px;
-  }
-}
-@media (max-width: 359px) {
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections,
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-router .zen-dash-connections.rf-has-ipv6 {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Apple System Settings 2-Column Shell */
@@ -1181,3 +1414,210 @@
 .zen-state-title { font-size: 14.5px; font-weight: 600; color: var(--text); }
 .zen-state-desc { margin: 0; max-width: 340px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
 .zen-state-btn { margin-top: 4px; min-height: 36px; padding: 6px 14px; font-size: 12.5px; }
+
+/* Device Drawer Footer Dual Action Group */
+.rf-detail-footer-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rf-device-detail .zen-drawer-footer button[data-ct-btn] {
+  background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); color: var(--accent-strong); font-weight: 600;
+}
+.rf-device-detail .zen-drawer-footer button[data-ct-btn]:hover {
+  background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+}
+
+/* ==========================================================================
+ * Realtime Connections Modal (zen-conntrack-modal.js)
+ * ========================================================================== */
+dialog.zen-ct-dialog {
+  position: fixed; inset: 0; margin: auto; padding: 0;
+  width: min(980px, calc(100vw - 28px)); max-width: calc(100vw - 28px);
+  height: min(88dvh, 760px); max-height: min(90dvh, 780px);
+  border: 1px solid var(--line); border-radius: 22px;
+  background: var(--bg-panel); color: var(--text); box-shadow: var(--shadow-menu);
+  font-family: var(--font); overflow: hidden;
+}
+dialog.zen-ct-dialog[open] {
+  display: flex; flex-direction: column; animation: zen-modal-in .18s ease-out;
+}
+dialog.zen-ct-dialog::backdrop {
+  background: var(--modal-mask); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+dialog.zen-ct-dialog * { box-sizing: border-box; }
+dialog.zen-ct-dialog [hidden] { display: none !important; }
+.zen-ct-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none;
+  padding: 15px 22px; border-bottom: 1px solid var(--line); background: var(--bg-panel);
+}
+.zen-ct-head-title { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.zen-ct-head-icon { width: 18px; height: 18px; color: var(--accent-strong); flex: none; }
+.zen-ct-head-title h2 { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.3; color: var(--text); white-space: nowrap; }
+.zen-ct-total-badge {
+  padding: 2px 9px; border-radius: 999px; background: var(--bg-nested); border: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums;
+  white-space: nowrap; flex: none;
+}
+.zen-ct-head-actions { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+dialog.zen-ct-dialog .zen-ct-ctrl-btn {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; height: 32px; padding: 0 11px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--bg-panel); color: var(--text-secondary);
+  font-size: 12px; font-weight: 550; cursor: pointer; box-shadow: none;
+}
+dialog.zen-ct-dialog .zen-ct-ctrl-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+dialog.zen-ct-dialog .zen-ct-ctrl-btn.is-paused {
+  background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 36%, var(--line)); color: var(--warn);
+}
+.zen-ct-btn-icon { width: 13px; height: 13px; flex: none; }
+dialog.zen-ct-dialog .zen-ct-close {
+  width: 32px; height: 32px; min-height: 32px; padding: 0; margin: 0; border-radius: 50%;
+  background: var(--bg-nested); border: 1px solid var(--line); color: var(--text-secondary);
+  font-size: 18px; line-height: 1; display: inline-grid; place-items: center; cursor: pointer;
+}
+dialog.zen-ct-dialog .zen-ct-close:hover { background: var(--line); color: var(--text); }
+
+.zen-ct-body {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 22px 12px; overflow: hidden;
+}
+.zen-ct-kpis {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; flex: none;
+}
+.zen-ct-kpi {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+  padding: 11px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--bg-micro, var(--bg-panel));
+  min-width: 0;
+}
+.zen-ct-kpi-k { font-size: 11.5px; font-weight: 550; color: var(--text-secondary); }
+.zen-ct-kpi-v {
+  font-size: 22px; font-weight: 700; line-height: 1.15; letter-spacing: -.025em;
+  color: var(--text); font-variant-numeric: tabular-nums;
+}
+.zen-ct-kpi.is-tcp .zen-ct-kpi-v { color: var(--accent-strong); }
+.zen-ct-kpi.is-udp .zen-ct-kpi-v { color: var(--ok); }
+.zen-ct-kpi-sub { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zen-ct-pool-track {
+  display: block; width: 100%; height: 4px; border-radius: 999px; background: var(--progress-track); overflow: hidden; margin: 2px 0;
+}
+.zen-ct-pool-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
+
+.zen-ct-dev-section { display: grid; gap: 6px; flex: none; min-width: 0; }
+.zen-ct-dev-caption { font-size: 11.5px; font-weight: 550; color: var(--text-secondary); }
+.zen-ct-dev-strip {
+  display: flex; align-items: stretch; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin;
+}
+dialog.zen-ct-dialog .zen-ct-dev-chip {
+  flex: none; display: grid; gap: 6px; min-width: 134px; max-width: 185px; min-height: 0; padding: 8px 11px; margin: 0;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--bg-panel); color: var(--text);
+  text-align: left; font: inherit; cursor: pointer; box-shadow: none;
+}
+dialog.zen-ct-dialog .zen-ct-dev-chip:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+dialog.zen-ct-dialog .zen-ct-dev-chip.is-active {
+  border-color: var(--accent); background: var(--accent-soft);
+}
+.zen-ct-dev-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.zen-ct-dev-name {
+  font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.zen-ct-dev-num { font-size: 12px; font-weight: 700; color: var(--accent-strong); font-variant-numeric: tabular-nums; flex: none; }
+.zen-ct-dev-bar { display: block; width: 100%; height: 3px; border-radius: 999px; background: var(--progress-track); overflow: hidden; }
+.zen-ct-dev-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+
+.zen-ct-toolbar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; flex: none;
+}
+.zen-ct-filter-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+dialog.zen-ct-dialog .zen-ct-seg > button { min-height: 30px; padding: 3px 11px; font-size: 12px; }
+.zen-ct-search-wrap { position: relative; display: flex; align-items: center; flex: 0 1 240px; min-width: 190px; }
+.zen-ct-search-icon { position: absolute; left: 10px; width: 13px; height: 13px; color: var(--text-muted); pointer-events: none; }
+dialog.zen-ct-dialog .zen-ct-search {
+  width: 100%; min-height: 34px; height: 34px; padding: 0 10px 0 30px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg-panel); color: var(--text); font-size: 12.5px;
+}
+
+.zen-ct-table-wrap {
+  flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 13px; background: var(--bg-panel);
+}
+dialog.zen-ct-dialog table.zen-ct-table {
+  width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; margin: 0;
+}
+dialog.zen-ct-dialog .zen-ct-table thead th {
+  position: sticky; top: 0; z-index: 2; padding: 9px 12px; text-align: left;
+  background: var(--bg-nested); border-bottom: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 600; color: var(--text-secondary); white-space: nowrap;
+}
+dialog.zen-ct-dialog .zen-ct-table th.is-proto { width: 68px; }
+dialog.zen-ct-dialog .zen-ct-table th.is-src { width: 29%; }
+dialog.zen-ct-dialog .zen-ct-table th.is-dst { width: 31%; }
+dialog.zen-ct-dialog .zen-ct-table th.is-state { width: 92px; }
+dialog.zen-ct-dialog .zen-ct-table th.is-timeout { width: 74px; text-align: right; }
+dialog.zen-ct-dialog .zen-ct-table th.is-bytes { width: 92px; text-align: right; }
+dialog.zen-ct-dialog .zen-ct-table tbody td {
+  padding: 8px 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  vertical-align: middle; min-width: 0;
+}
+dialog.zen-ct-dialog .zen-ct-table tbody tr:last-child td { border-bottom: 0; }
+dialog.zen-ct-dialog .zen-ct-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.zen-ct-proto {
+  display: inline-flex; align-items: center; justify-content: center; padding: 2px 7px; border-radius: 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: .02em; font-family: var(--mono);
+}
+.zen-ct-proto.is-tcp { background: var(--accent-soft); color: var(--accent-strong); }
+.zen-ct-proto.is-udp { background: var(--ok-soft); color: var(--ok); }
+.zen-ct-proto.is-other { background: var(--bg-nested); color: var(--text-secondary); }
+.zen-ct-endpoint { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 7px; min-width: 0; }
+.zen-ct-owner { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.zen-ct-addr { font-family: var(--mono); font-size: 11.5px; color: var(--text-secondary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.zen-ct-addr.is-dst-addr { color: var(--text); font-weight: 550; }
+.zen-ct-svc {
+  padding: 1px 6px; border-radius: 5px; background: var(--bg-nested); border: 1px solid var(--line);
+  font-size: 10.5px; font-weight: 600; color: var(--text-secondary); white-space: nowrap;
+}
+.zen-ct-state {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.zen-ct-state.is-ok { background: var(--ok-soft); color: var(--ok); }
+.zen-ct-state.is-warn { background: var(--warn-soft); color: var(--warn); }
+.zen-ct-state.is-muted { background: var(--bg-nested); color: var(--text-secondary); }
+dialog.zen-ct-dialog .zen-ct-table td.is-timeout,
+dialog.zen-ct-dialog .zen-ct-table td.is-bytes {
+  text-align: right; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+dialog.zen-ct-dialog .zen-ct-table td.is-bytes { font-weight: 600; color: var(--text); }
+dialog.zen-ct-dialog .zen-ct-table td.is-timeout { color: var(--text-secondary); }
+
+.zen-ct-empty { padding: 36px 16px; text-align: center; font-size: 13px; color: var(--text-secondary); }
+dialog.zen-ct-dialog .zen-ct-more-btn {
+  display: block; width: calc(100% - 24px); margin: 10px 12px; min-height: 34px; font-size: 12px;
+}
+
+.zen-ct-foot {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; flex: none;
+  padding: 10px 22px; border-top: 1px solid var(--line); background: var(--bg-panel);
+  font-size: 11.5px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
+}
+.zen-ct-raw-link { font-weight: 600; color: var(--accent-strong); text-decoration: none; }
+.zen-ct-raw-link:hover { text-decoration: underline; }
+
+@media (max-width: 767px) {
+  dialog.zen-ct-dialog {
+    inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%; height: 92dvh; max-height: 92dvh;
+    border-radius: 20px 20px 0 0; border-bottom: 0;
+  }
+  .zen-ct-head { padding: 12px 16px; flex-wrap: wrap; gap: 8px 10px; }
+  .zen-ct-head-title h2 { font-size: 15.5px; }
+  .zen-ct-head-actions { margin-left: auto; }
+  dialog.zen-ct-dialog .zen-ct-ctrl-btn { min-height: 28px; height: 28px; padding: 0 9px; font-size: 11.5px; }
+  .zen-ct-body { padding: 12px 16px 10px; gap: 10px; }
+  .zen-ct-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .zen-ct-kpi { padding: 9px 11px; }
+  .zen-ct-kpi-v { font-size: 18px; }
+  .zen-ct-search-wrap { flex: 1 1 100%; min-width: 0; }
+  dialog.zen-ct-dialog .zen-ct-search { min-height: 38px; height: 38px; font-size: 14px; }
+  dialog.zen-ct-dialog table.zen-ct-table { min-width: 540px; }
+  dialog.zen-ct-dialog .zen-ct-table th.is-timeout,
+  dialog.zen-ct-dialog .zen-ct-table td.is-timeout { display: none; }
+  dialog.zen-ct-dialog .zen-ct-table th.is-proto { width: 54px; }
+  dialog.zen-ct-dialog .zen-ct-table th.is-state { width: 78px; }
+  dialog.zen-ct-dialog .zen-ct-table th.is-bytes { width: 76px; }
+  dialog.zen-ct-dialog .zen-ct-table thead th,
+  dialog.zen-ct-dialog .zen-ct-table tbody td { padding: 7px 9px; }
+  .zen-ct-foot { padding: 9px 16px max(9px, env(safe-area-inset-bottom)); }
+}

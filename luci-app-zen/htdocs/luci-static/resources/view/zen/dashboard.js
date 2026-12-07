@@ -189,6 +189,11 @@ return baseclass.extend({
 		if (this._cpuWarmup) { clearTimeout(this._cpuWarmup); this._cpuWarmup = null; }
 		this.dhcpConfigAt = 0;
 		this.dhcpConfigPromise = null;
+		this.firewallConfigAt = 0;
+		this.firewallConfigPromise = null;
+		this.lastPorts = [];
+		this.lastTuning = null;
+		this.lastConnections = null;
 		this.prevCpu = null;
 		this.refreshAt = null;
 		this.prevNet = null;
@@ -363,6 +368,16 @@ return baseclass.extend({
 		});
 
 		const chart = svg('svg', { viewBox: '0 0 640 220', 'class': 'zen-dash-svg' }, [
+			svg('defs', {}, [
+				svg('linearGradient', { id: 'zen-fill-rx', x1: '0', y1: '0', x2: '0', y2: '1' }, [
+					svg('stop', { offset: '0%', 'stop-color': 'var(--dl)', 'stop-opacity': '0.24' }),
+					svg('stop', { offset: '100%', 'stop-color': 'var(--dl)', 'stop-opacity': '0.01' })
+				]),
+				svg('linearGradient', { id: 'zen-fill-tx', x1: '0', y1: '0', x2: '0', y2: '1' }, [
+					svg('stop', { offset: '0%', 'stop-color': 'var(--ul)', 'stop-opacity': '0.22' }),
+					svg('stop', { offset: '100%', 'stop-color': 'var(--ul)', 'stop-opacity': '0.01' })
+				])
+			]),
 			svg('g', { 'class': 'grid' }),
 			svg('g', { 'class': 'yaxis' }),
 			svg('g', { 'class': 'xaxis' }),
@@ -392,6 +407,7 @@ return baseclass.extend({
 		this.lastW = 0;
 		this.lastH = 0;
 		this.yLabels = [];
+		this.xLabels = [];
 		chart.addEventListener('pointermove', (ev) => this.onChartHover(ev));
 		chart.addEventListener('pointerdown', (ev) => this.onChartHover(ev));
 		chart.addEventListener('click', (ev) => this.onChartHover(ev));
@@ -612,6 +628,7 @@ return baseclass.extend({
 	},
 
 	setConnections(connections, connectionLimit) {
+		this.lastConnections = { connections, connectionLimit };
 		this.setText(this.dash, '[data-health="connections"]', connections == null ? fmt.MISSING : Number(connections).toLocaleString());
 		const node = this.dash.querySelector('[data-health="connections"]');
 		if (node) node.title = connections == null ? _('Connection count unavailable') : String(connections) + ' / ' + (connectionLimit || fmt.MISSING);
@@ -686,6 +703,68 @@ return baseclass.extend({
 		return stats;
 	},
 
+	extractPhysicalPorts(devs, ifaces) {
+		const rawIfaces = Array.isArray(ifaces) ? ifaces : (ifaces && Array.isArray(ifaces.interface) ? ifaces.interface : []);
+		const baseDev = name => String(name || '').replace(/^@/, '').split('.')[0].trim();
+		const wanDevs = new Set();
+		const lanDevs = new Set();
+		for (const i of rawIfaces) {
+			if (!i || typeof i !== 'object') continue;
+			const routes = Array.isArray(i.route) ? i.route : [];
+			const isWan = i.interface === 'wan' || i.interface === 'wan6'
+				|| routes.some(r => r && (r.target === '0.0.0.0' || r.target === '::') && Number(r.mask) === 0);
+			const devName = baseDev(i.device);
+			const l3Name = baseDev(i.l3_device);
+			if (isWan) {
+				if (devName && devs[devName]) wanDevs.add(devName);
+				if (l3Name && devs[l3Name]) wanDevs.add(l3Name);
+			} else if (i.interface === 'lan') {
+				if (devName) lanDevs.add(devName);
+				if (l3Name) lanDevs.add(l3Name);
+			}
+		}
+		for (const [bName, bd] of Object.entries(devs || {})) {
+			if (!bd || typeof bd !== 'object') continue;
+			const members = bd['bridge-members'] || bd.bridge_members;
+			if (Array.isArray(members) && (bName === 'br-lan' || lanDevs.has(bName))) {
+				members.forEach(m => lanDevs.add(baseDev(m)));
+			}
+		}
+
+		const ports = [];
+		for (const [name, d] of Object.entries(devs || {})) {
+			if (!d || typeof d !== 'object' || d.present === false) continue;
+			if (SKIP_IFACE.test(name) || name.includes('.')) continue;
+			if (/^(br-|pppoe-|docker|veth|wg|tailscale|zt|virbr|wlan|phy|apcli|ra\d|rax\d)/i.test(name)) continue;
+			const isEth = d.devtype === 'ethernet'
+				|| (d.type === 'Network device' && Array.isArray(d['link-supported']) && d['link-supported'].length > 0);
+			if (!isEth) continue;
+
+			const rawSpeed = d.speed != null ? String(d.speed).trim() : '';
+			const mbps = parseInt(rawSpeed, 10) || 0;
+			const speedLabel = mbps >= 1000
+				? (mbps / 1000).toFixed(mbps % 1000 ? 1 : 0).replace(/\.0$/, '') + 'G'
+				: (mbps > 0 ? mbps + 'M' : '');
+			const duplex = /H$/i.test(rawSpeed) ? 'half' : (/F$/i.test(rawSpeed) ? 'full' : '');
+			const up = typeof d.carrier === 'boolean' ? d.carrier : (d.up === true && mbps > 0);
+			const role = (wanDevs.has(name) || /^wan/i.test(name)) ? 'WAN'
+				: ((lanDevs.has(name) || /^(lan|eth\d+)/i.test(name)) ? 'LAN' : 'ETH');
+			const st = d.statistics || d.stats || {};
+			ports.push({
+				name, role, up, mbps, speedLabel, duplex,
+				mac: d.macaddr || '',
+				rxBytes: Number(st.rx_bytes) || 0,
+				txBytes: Number(st.tx_bytes) || 0
+			});
+		}
+		ports.sort((a, b) => {
+			if (a.role === 'WAN' && b.role !== 'WAN') return -1;
+			if (b.role === 'WAN' && a.role !== 'WAN') return 1;
+			return a.name.localeCompare(b.name, undefined, { numeric: true });
+		});
+		return ports;
+	},
+
 	selectWanDevice(wan, devs) {
 		// PPPoE virtual counters may omit accelerated packets. The physical WAN
 		// device includes those packets and both IP families without counting twice.
@@ -742,9 +821,9 @@ return baseclass.extend({
 		const w = Math.max(host.clientWidth || 0, 320);
 		const h = Math.max(host.clientHeight || 0, 160);
 
-		// Compact overview charts omit axis labels and compare both rates on one scale.
-		const padL = this.compactChart ? 4 : 86, padR = this.compactChart ? 4 : 86,
-			padT = this.compactChart ? 10 : 26, padB = this.compactChart ? 14 : 28;
+		// Compact overview charts show clean left Y ticks + 6 clock X ticks on one shared scale.
+		const padL = this.compactChart ? 64 : 86, padR = this.compactChart ? 14 : 86,
+			padT = this.compactChart ? 12 : 26, padB = this.compactChart ? 24 : 28;
 		const innerW = Math.max(w - padL - padR, 10);
 		const innerH = Math.max(h - padT - padB, 10);
 		const samples = this.history;
@@ -764,45 +843,88 @@ return baseclass.extend({
 		const end = this.historyEnd || (samples.at(-1) || {}).t || Date.now();
 		const start = end - HISTORY_MS;
 
-		// 网格线只在容器尺寸变化时重建 DOM；Y 轴刻度每帧只改文本。
+		// 网格线只在容器尺寸变化时重建 DOM；Y/X 轴刻度每帧只改文本。
 		const DIV = 4;
-		if (w !== this.lastW || h !== this.lastH || this.yLabels.length !== 2 * (DIV + 1)) {
+		const XDIV = 5;
+		const expectedY = this.compactChart ? (DIV + 1) : 2 * (DIV + 1);
+		const expectedX = this.compactChart ? (XDIV + 1) : 0;
+		if (w !== this.lastW || h !== this.lastH || this.yLabels.length !== expectedY || (this.xLabels || []).length !== expectedX) {
 			// viewBox 用容器真实像素，坐标 1:1，避免拉伸变形。
 			chart.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
 			parts.grid.textContent = '';
 			parts.yaxis.textContent = '';
 			parts.xaxis.textContent = '';
-			parts.xaxis.appendChild(svg('text', {
-				x: String(padL), y: String(h - 6), 'text-anchor': 'start'
-			}, [document.createTextNode(_('5 minutes ago'))]));
-			parts.xaxis.appendChild(svg('text', {
-				x: String(padL + innerW), y: String(h - 6), 'text-anchor': 'end'
-			}, [document.createTextNode(_('Now'))]));
 			this.yLabels = [];
-			for (const key of ['tx', 'rx']) {
-				const axisX = key === 'tx' ? padL - 8 : padL + innerW + 8;
-				const anchor = key === 'tx' ? 'end' : 'start';
-				parts.yaxis.appendChild(svg('text', { x: String(axisX), y: String(padT - 10), 'text-anchor': anchor, 'class': 'axis-direction ' + key },
-					[document.createTextNode(key === 'tx' ? _('Upload') : _('Download'))]));
-			for (let i = 0; i <= DIV; i++) {
-				const gy = bands[key].top + (innerH * i) / DIV;
-				if (key === 'tx') parts.grid.appendChild(svg('line', {
-					x1: String(padL),
-					x2: String(padL + innerW),
-					y1: gy.toFixed(1),
-					y2: gy.toFixed(1)
-				}));
-				const label = svg('text', { x: String(axisX), y: (gy + 4).toFixed(1), 'text-anchor': anchor, 'class': 'axis-direction ' + key }, []);
-				parts.yaxis.appendChild(label);
-				this.yLabels.push(label);
-			}
+			this.xLabels = [];
+			if (this.compactChart) {
+				for (let i = 0; i <= DIV; i++) {
+					const gy = padT + (innerH * i) / DIV;
+					parts.grid.appendChild(svg('line', {
+						x1: String(padL),
+						x2: String(padL + innerW),
+						y1: gy.toFixed(1),
+						y2: gy.toFixed(1)
+					}));
+					const label = svg('text', {
+						x: String(padL - 8), y: (gy + 3.5).toFixed(1),
+						'text-anchor': 'end', 'class': 'axis-tick'
+					}, []);
+					parts.yaxis.appendChild(label);
+					this.yLabels.push(label);
+				}
+				for (let i = 0; i <= XDIV; i++) {
+					const gx = padL + (innerW * i) / XDIV;
+					const anchor = i === 0 ? 'start' : (i === XDIV ? 'end' : 'middle');
+					const xt = svg('text', {
+						x: gx.toFixed(1), y: String(h - 5),
+						'text-anchor': anchor, 'class': 'axis-clock'
+					}, []);
+					parts.xaxis.appendChild(xt);
+					this.xLabels.push(xt);
+				}
+			} else {
+				parts.xaxis.appendChild(svg('text', {
+					x: String(padL), y: String(h - 6), 'text-anchor': 'start'
+				}, [document.createTextNode(_('5 minutes ago'))]));
+				parts.xaxis.appendChild(svg('text', {
+					x: String(padL + innerW), y: String(h - 6), 'text-anchor': 'end'
+				}, [document.createTextNode(_('Now'))]));
+				for (const key of ['tx', 'rx']) {
+					const axisX = key === 'tx' ? padL - 8 : padL + innerW + 8;
+					const anchor = key === 'tx' ? 'end' : 'start';
+					parts.yaxis.appendChild(svg('text', { x: String(axisX), y: String(padT - 10), 'text-anchor': anchor, 'class': 'axis-direction ' + key },
+						[document.createTextNode(key === 'tx' ? _('Upload') : _('Download'))]));
+					for (let i = 0; i <= DIV; i++) {
+						const gy = bands[key].top + (innerH * i) / DIV;
+						if (key === 'tx') parts.grid.appendChild(svg('line', {
+							x1: String(padL),
+							x2: String(padL + innerW),
+							y1: gy.toFixed(1),
+							y2: gy.toFixed(1)
+						}));
+						const label = svg('text', { x: String(axisX), y: (gy + 4).toFixed(1), 'text-anchor': anchor, 'class': 'axis-direction ' + key }, []);
+						parts.yaxis.appendChild(label);
+						this.yLabels.push(label);
+					}
+				}
 			}
 			this.lastW = w;
 			this.lastH = h;
 		}
-		for (const [index, key] of ['tx', 'rx'].entries())
-			for (let i = 0; i <= DIV; i++)
-				this.yLabels[index * (DIV + 1) + i].textContent = fmt.fmtRate(bands[key].max * (1 - i / DIV));
+		if (this.compactChart) {
+			for (let i = 0; i <= DIV; i++) {
+				const val = bands.rx.max * (1 - i / DIV);
+				this.yLabels[i].textContent = i === DIV ? '0 B/s' : fmt.fmtRate(val);
+			}
+			for (let i = 0; i <= XDIV; i++) {
+				const ts = new Date(start + (HISTORY_MS * i) / XDIV);
+				this.xLabels[i].textContent = ts.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+			}
+		} else {
+			for (const [index, key] of ['tx', 'rx'].entries())
+				for (let i = 0; i <= DIV; i++)
+					this.yLabels[index * (DIV + 1) + i].textContent = fmt.fmtRate(bands[key].max * (1 - i / DIV));
+		}
 
 		const count = samples.length;
 		const xAt = (i) => padL + innerW * (samples[i].t - start) / HISTORY_MS;
@@ -1032,6 +1154,15 @@ return baseclass.extend({
 			this.dhcpConfigPromise = settled(callDHCPConfig('dhcp'), null);
 		}
 		const dhcpConfigP = this.dhcpConfigPromise;
+		if (!this.firewallConfigPromise || now - (this.firewallConfigAt || 0) >= 30000 || now < (this.firewallConfigAt || 0)) {
+			this.firewallConfigAt = now;
+			this.firewallConfigPromise = settled(callDHCPConfig('firewall'), null);
+		}
+		this.firewallConfigPromise.then(fwConfig => health.readKernelTuning(fwConfig)).then(tuning => {
+			if (this.dash !== dashRef) return;
+			this.lastTuning = tuning;
+			this.onTuningUpdate?.(tuning);
+		}).catch(() => {});
 		const prefetchedHistoryP = (!this.historyLoadedFor && !this.ifaceChosen)
 			? settled(callRealtimeHistory('', HISTORY), null) : null;
 		const ifacesP = settled(callInterfaceDump(), []);
@@ -1107,6 +1238,9 @@ return baseclass.extend({
 
 			this.wanDevice = this.selectWanDevice(wan, devs || {});
 			this.wanProto = wan && wan.getProtocol ? String(wan.getProtocol()).toUpperCase().replace('PPPOE', 'PPPoE') : '';
+			const ports = this.extractPhysicalPorts(devs || {}, ifaces);
+			this.lastPorts = ports;
+			this.onPortsUpdate?.(ports);
 			if (!this.ifaceChosen && this.wanDevice && this.iface !== this.wanDevice) {
 				this.iface = this.wanDevice;
 				this.historyLoadedFor = null;

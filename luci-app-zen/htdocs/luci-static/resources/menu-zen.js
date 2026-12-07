@@ -43,6 +43,7 @@ return baseclass.extend({
 		}
 
 		const showSide = document.querySelector('.showSide');
+		const sideCollapse = document.querySelector('.zen-side-collapse');
 		const darkMask = document.querySelector('.darkMask');
 		if (showSide) {
 			/* Draw the toggle from the bundled sprite so it matches the other
@@ -53,6 +54,8 @@ return baseclass.extend({
 			}
 			showSide.addEventListener('click', ui.createHandlerFn(this, 'handleSidebarToggle'));
 		}
+		if (sideCollapse)
+			sideCollapse.addEventListener('click', ui.createHandlerFn(this, 'handleSidebarToggle'));
 		if (darkMask)
 			darkMask.addEventListener('click', ui.createHandlerFn(this, 'handleSidebarMask'));
 		document.addEventListener('click', ev => {
@@ -118,7 +121,7 @@ return baseclass.extend({
 			if (open && submenu) {
 				submenu.style.left = ''; submenu.style.right = '';
 				if (this.isRailNavigation()) {
-					submenu.style.top = Math.max(72, Math.min(a.getBoundingClientRect().top, window.innerHeight - submenu.offsetHeight - 16)) + 'px';
+					submenu.style.top = Math.max(16, Math.min(a.getBoundingClientRect().top, window.innerHeight - submenu.offsetHeight - 16)) + 'px';
 				} else if (submenu.getBoundingClientRect().right > window.innerWidth - 16) {
 					submenu.style.left = 'auto'; submenu.style.right = '0';
 				}
@@ -165,6 +168,19 @@ return baseclass.extend({
 		} else if (menu.parentNode !== this._menuHome.parent) {
 			const next = this._menuHome.next;
 			this._menuHome.parent.insertBefore(menu, next && next.parentNode === this._menuHome.parent ? next : null);
+		}
+		const indicators = document.querySelector('#indicators');
+		if (indicators) {
+			if (!this._indHome) this._indHome = { parent: indicators.parentNode, next: indicators.nextSibling };
+			const footer = menu.querySelector('.sidebar-footer');
+			const controls = footer && footer.querySelector('.zen-side-controls');
+			const wantInSidebar = !this.isTopNavigation() && window.innerWidth > MOBILE_BP && footer;
+			if (wantInSidebar) {
+				if (indicators.parentNode !== footer) footer.insertBefore(indicators, controls || null);
+			} else if (indicators.parentNode !== this._indHome.parent) {
+				const next = this._indHome.next;
+				this._indHome.parent.insertBefore(indicators, next && next.parentNode === this._indHome.parent ? next : null);
+			}
 		}
 	},
 
@@ -327,7 +343,10 @@ return baseclass.extend({
 		if (menu) menu.inert = false;
 		this.closeTopMenus();
 		const toggle = document.querySelector('.showSide');
-		if (toggle) { toggle.setAttribute('aria-expanded', String(this.isTopNavigation() || !collapsed)); toggle.setAttribute('aria-label', collapsed ? _('Expand navigation') : _('Collapse navigation')); }
+		const sideCollapse = document.querySelector('.zen-side-collapse');
+		const label = collapsed ? _('Expand navigation') : _('Collapse navigation');
+		if (toggle) { toggle.setAttribute('aria-expanded', String(this.isTopNavigation() || !collapsed)); toggle.setAttribute('aria-label', label); }
+		if (sideCollapse) { sideCollapse.setAttribute('aria-expanded', String(!collapsed)); sideCollapse.setAttribute('aria-label', label); sideCollapse.title = label; }
 		try {
 			localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'open');
 		} catch (e) { /* private mode */ }
