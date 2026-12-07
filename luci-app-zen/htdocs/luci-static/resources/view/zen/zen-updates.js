@@ -46,6 +46,7 @@ return baseclass.extend({
 		this.pendingUpdates = [];
 		this.queue = [];
 		this.batchInstalledUi = false;
+		this.lastCheckedAt = null;
 		this.values = {};
 		this.outputs = {};
 		const version = (id, label) => {
@@ -54,7 +55,7 @@ return baseclass.extend({
 			return E('div', { class: 'zen-version-item' }, [E('div', { class: 'zen-version-label' }, [E('span', {class:'zen-version-name'}, label), E('div',{class:'zen-version-current'},[E('span',{},_('Current version')),this.values[id]])]), this.outputs[id]]);
 		};
 		this.refresh = E('button', { class: 'btn zen-update-refresh', type: 'button', click: () => {
-			this.lastReleases = null; this.pendingUpdates = []; this.queue = []; this.batchInstalledUi = false;
+			this.lastReleases = null; this.lastCheckedAt = null; this.pendingUpdates = []; this.queue = []; this.batchInstalledUi = false;
 			this.reload();
 		} }, _('Refresh versions'));
 		this.check = E('button', { class: 'btn cbi-button-action zen-update-check', type: 'button', disabled: true, click: () => this.checkUpdates() }, _('Check for updates'));
@@ -118,6 +119,13 @@ return baseclass.extend({
 				pending.push({ name, tag: found.meta.tag, version: file.version });
 		}
 		this.pendingUpdates = pending;
+		if (this.lastCheckedAt && this.panel?.isConnected) {
+			const hasLink = !!this.panel.querySelector('a[href*="/releases/download/"]');
+			const note = hasLink ? E('p', { class: 'zen-update-note' },
+				this.updater.available ? _('Updates are downloaded, verified and installed by the router. Keep power connected during installation.') :
+				_('Install the new Zen interface once to enable updates directly on the router.')) : null;
+			this.results.replaceChildren(...(note ? [note] : []), E('p', { class: 'zen-update-note' }, _('Last checked: %s').format(this.lastCheckedAt.toLocaleString())));
+		}
 		this.updateButtons();
 	},
 	async installAll() {
@@ -179,13 +187,14 @@ return baseclass.extend({
 			try {
 				const available = await releases();
 				this.lastReleases = available;
+				this.lastCheckedAt = new Date();
 				if (generation !== this.generation || !this.panel.isConnected) return;
 				this.renderReleases(available);
 				result = this.panel.querySelector('a[href*="/releases/download/"]') ? E('p', { class: 'zen-update-note' },
 					this.updater.available ? _('Updates are downloaded, verified and installed by the router. Keep power connected during installation.') :
 					_('Install the new Zen interface once to enable updates directly on the router.')) : null;
 			}
-			catch (e) { result = E('p', { class: 'zen-update-note' }, e.message === 'rate' ? _('GitHub rate limit reached. Try again later.') : e.message === 'missing' ? _('Release source is unavailable.') : _('Update check failed. Check connectivity and retry.')); }
+			catch (e) { this.lastCheckedAt = null; result = E('p', { class: 'zen-update-note' }, e.message === 'rate' ? _('GitHub rate limit reached. Try again later.') : e.message === 'missing' ? _('Release source is unavailable.') : _('Update check failed. Check connectivity and retry.')); }
 			if (generation === this.generation && this.panel.isConnected) this.results.replaceChildren(...(result ? [result] : []), E('p', { class: 'zen-update-note' }, _('Last checked: %s').format(new Date().toLocaleString())));
 		} finally { if (generation === this.generation) { this.busy = false; this.updateButtons(); } }
 	},

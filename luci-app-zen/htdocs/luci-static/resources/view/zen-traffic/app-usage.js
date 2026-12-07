@@ -169,11 +169,30 @@ return baseclass.extend({
 		this.notice = E('p', { class: 'zen-app-muted', role: 'status' });
 		this.body = E('div', { class: 'zen-app-usage-body' });
 		this.container = E('div', { class: 'zen-app-usage' }, [this.head, this.notice, this.body]);
+		const onVis = () => {
+			if (!this.container.isConnected) {
+				document.removeEventListener('visibilitychange', onVis);
+				return;
+			}
+			if (!document.hidden) this.resume();
+		};
+		document.addEventListener('visibilitychange', onVis);
 		return this.container;
 	},
 
+	isVisible() {
+		return !document.hidden && !!this.container?.isConnected && this.container.offsetParent !== null;
+	},
+
+	resume() {
+		if (!this._pendingPoll || this.timer || !this.isVisible()) return;
+		const fn = this._pendingPoll;
+		this._pendingPoll = null;
+		this.timer = setTimeout(fn, 120);
+	},
+
 	clear() {
-		clearTimeout(this.timer); this.request++;
+		clearTimeout(this.timer); this.timer = null; this._pendingPoll = null; this.request++;
 		this.onUnpin = null;
 		if (this.unpinBtn) this.unpinBtn.hidden = true;
 		this.body?.replaceChildren();
@@ -268,8 +287,15 @@ return baseclass.extend({
 				if (this.mode === 'unmatched' && this.hasUnmatched && !this.unmatchedState.data && !this.unmatchedState.loading) {
 					this.loadUnmatched();
 				}
+				this.timer = null;
 				if (data.in_progress || (data.breakdown?.pending?.download || 0) + (data.breakdown?.pending?.upload || 0) > 0) {
-					this.timer = setTimeout(load, 5000);
+					this._pendingPoll = load;
+					if (this.isVisible()) {
+						this._pendingPoll = null;
+						this.timer = setTimeout(load, 5000);
+					}
+				} else {
+					this._pendingPoll = null;
 				}
 			} catch (error) {
 				if (request === this.request) this.notice.textContent = _('Unable to load application usage. Please try again.');

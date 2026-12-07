@@ -47,6 +47,8 @@ pub struct Daemon {
     // ---- tick 簿记 ----
     pub last_tick_mono: u64,
     pub last_attr_mono: u64,
+    pub last_p2p_sample_mono: u64,
+    pub last_p2p_prune_mono: u64,
     /// Last periodic checkpoint attempt, including failed transactions.
     pub last_ckpt_mono: u64,
 
@@ -174,6 +176,8 @@ impl Daemon {
             local_prefixes: Vec::new(),
             last_tick_mono: 0,
             last_attr_mono: 0,
+            last_p2p_sample_mono: 0,
+            last_p2p_prune_mono: now_mono,
             last_ckpt_mono: now_mono,
             cur_day,
             cur_month,
@@ -330,7 +334,14 @@ impl Daemon {
         self.realtime.sample(&self.upstream, &links, now_mono, now);
         self.realtime.flush(&self.db, now_mono, now, false);
         self.app_engine.tick(&mut self.bpf, &mut self.app_usage, now, now_mono);
-        self.sample_p2p(now);
+        if now_mono.saturating_sub(self.last_p2p_sample_mono) >= 5_000 {
+            self.last_p2p_sample_mono = now_mono;
+            self.sample_p2p(now);
+        }
+        if now_mono.saturating_sub(self.last_p2p_prune_mono) >= 600_000 {
+            self.last_p2p_prune_mono = now_mono;
+            self.prune_p2p_stats(now);
+        }
         self.p2p.tick(&mut self.bpf, now_mono);
         self.domains.tick(&mut self.bpf, now_mono);
         if let Err(e) = crate::timeline::flush_usage(&mut self.timeline, &mut self.app_usage, &self.db, now, false) {
@@ -358,6 +369,27 @@ impl Daemon {
                 self.timeline.sample_p2p(hour, mac, counters, active);
             },
             Err(error) => eprintln!("[zen-trafficd] P2P counter sample: {error}"),
+        }
+    }
+
+    fn prune_p2p_stats(&mut self, now: u64) {
+        self.sample_p2p(now);
+        let Ok(rows) = zen_bpf::p2p::read_counters(&self.bpf) else { return; };
+        for (mac_key, _) in rows {
+            let inactive = self
+                .devs
+                .get(&mac_key)
+                .is_none_or(|d| now.saturating_sub(d.last_active) > 86_400);
+            if !inactive {
+                continue;
+            }
+            let mac_s = crate::persistence::mac_str(&mac_key.b);
+            if self.p2p.has_override(&mac_s) {
+                continue;
+            }
+            if zen_bpf::p2p::remove_stats(&mut self.bpf, mac_key).is_ok() {
+                self.timeline.drop_p2p_baseline(&mac_s);
+            }
         }
     }
 

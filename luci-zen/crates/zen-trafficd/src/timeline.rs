@@ -91,6 +91,10 @@ impl DeviceTimeline {
         }
     }
 
+    pub fn drop_p2p_baseline(&mut self, mac: &str) {
+        self.p2p_samples.remove(mac);
+    }
+
     pub fn p2p_keep_from(&self, now: u64) -> u64 {
         self.p2p_floor.max(now.saturating_sub(HOURLY_SECS + 3599))
     }

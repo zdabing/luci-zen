@@ -135,6 +135,21 @@ pub fn read_counters(bpf: &Ebpf) -> Result<Vec<(MacKey, P2pCounters)>, String> {
     let Some(map) = bpf.map("p2p_stats") else { return Ok(Vec::new()); };
     counter_map(map)?.iter().collect::<Result<_, _>>().map_err(|e| e.to_string())
 }
+
+pub fn remove_stats(bpf: &mut Ebpf, mac: MacKey) -> Result<(), String> {
+    let mut stats: HashMap<_, MacKey, P2pCounters> =
+        HashMap::try_from(bpf.map_mut("p2p_stats").ok_or("p2p_unavailable")?)
+            .map_err(|_| "p2p_unavailable")?;
+    match stats.get(&mac, 0) {
+        Ok(_) => match stats.remove(&mac) {
+            Ok(()) | Err(MapError::KeyNotFound) => Ok(()),
+            Err(_) if matches!(stats.get(&mac, 0), Err(MapError::KeyNotFound)) => Ok(()),
+            Err(_) => Err("p2p_apply_failed".into()),
+        },
+        Err(MapError::KeyNotFound) => Ok(()),
+        Err(_) => Err("p2p_apply_failed".into()),
+    }
+}
 /// Replace the domain-resolved allow trie. Addresses are full-length keys:
 /// IPv4 is v4-mapped so the datapath can look up both families with one
 /// 128-bit prefix, matching the map contract in `bpf/p2p_control.h`.

@@ -137,7 +137,7 @@ static __always_inline struct dev_stats *dev_get_or_create(const __u8 *mac)
  * len：skb->len（TC 层为 L3 字节，GSO skb 已含聚合长度）。
  */
 static __always_inline int account(struct __sk_buff *skb, const __u8 *mac,
-				    int is_v6, const void *scope_addr, int egress, int off)
+				    int is_v6, const void *scope_addr, int egress, int off, int l4_proto)
 {
 	struct dev_stats *s = dev_get_or_create(mac);
 	__u64 len = skb->len;
@@ -162,11 +162,13 @@ static __always_inline int account(struct __sk_buff *skb, const __u8 *mac,
 	}
 	if (!allowed)
 		return TC_ACT_SHOT;
-	if (!local && !p2p_account(skb, mac, off, egress, is_v6, now))
+	if (!local && (is_v6 ? (l4_proto != 6 && l4_proto != 58) : (l4_proto == 17)) &&
+	    !p2p_account(skb, mac, off, egress, is_v6, now))
 		return TC_ACT_SHOT;
 	if (!s)
 		return TC_ACT_OK;
-	dns_account(skb,mac,off,egress,is_v6);
+	if (l4_proto == 17)
+		dns_account(skb, mac, off, egress, is_v6);
 	if (!local)
 		app_account(skb, mac, off, egress, is_v6);
 
@@ -235,9 +237,9 @@ static __always_inline int zen_account(struct __sk_buff *skb, int egress)
 		 * 字节仍归属该设备，避免分片流量漏计。
 		 */
 		if (egress)
-			return account(skb, mac, 0, &ip.saddr, egress, off);
+			return account(skb, mac, 0, &ip.saddr, egress, off, ip.protocol);
 		else
-			return account(skb, mac, 0, &ip.daddr, egress, off);
+			return account(skb, mac, 0, &ip.daddr, egress, off, ip.protocol);
 	} else if (proto == ETH_P_IPV6) {
 		if (bpf_skb_load_bytes(skb, off, &ip6, sizeof(ip6)))
 			return TC_ACT_OK;
@@ -246,9 +248,9 @@ static __always_inline int zen_account(struct __sk_buff *skb, int egress)
 			return TC_ACT_OK;	/* IPv6 组播（含 NDP）跳过 */
 
 		if (egress)
-			return account(skb, mac, 1, &ip6.saddr, egress, off);
+			return account(skb, mac, 1, &ip6.saddr, egress, off, ip6.nexthdr);
 		else
-			return account(skb, mac, 1, &ip6.daddr, egress, off);
+			return account(skb, mac, 1, &ip6.daddr, egress, off, ip6.nexthdr);
 	}
 	/* 其余协议（ARP 等）不计 */
 

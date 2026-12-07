@@ -262,6 +262,16 @@ impl Db {
         }
         conn.pragma_update(None, "synchronous", "NORMAL")
             .map_err(|e| e.to_string())?;
+        if path != ":memory:" {
+            let av: i64 = conn.query_row("PRAGMA auto_vacuum", [], |r| r.get(0)).unwrap_or(0);
+            if av == 0 {
+                let _ = conn.pragma_update(None, "auto_vacuum", "INCREMENTAL");
+                let free_pages: i64 = conn.query_row("PRAGMA freelist_count", [], |r| r.get(0)).unwrap_or(0);
+                if free_pages >= 512 {
+                    let _ = conn.execute_batch("VACUUM;");
+                }
+            }
+        }
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS devices (
                  mac          TEXT PRIMARY KEY,
@@ -596,13 +606,19 @@ impl Db {
             let cutoff = crate::state::date_shift(&wan.day, crate::state::RETENTION_DAYS);
             tx.execute("DELETE FROM wan_daily WHERE date < ?1", params![cutoff]).map_err(|e| e.to_string())?;
         }
-        if let Some((before_day, before_month)) = pending.and_then(|p| p.prune_before.as_ref()) {
+        let pruned = pending.and_then(|p| p.prune_before.as_ref()).is_some();
+        if pruned {
+            let (before_day, before_month) = pending.and_then(|p| p.prune_before.as_ref()).unwrap();
             tx.execute("DELETE FROM daily_usage WHERE date < ?1", params![before_day])
                 .map_err(|e| e.to_string())?;
             tx.execute("DELETE FROM monthly_usage WHERE month < ?1", params![before_month])
                 .map_err(|e| e.to_string())?;
         }
-        tx.commit().map_err(|e| format!("checkpoint 提交失败: {e}"))
+        tx.commit().map_err(|e| format!("checkpoint 提交失败: {e}"))?;
+        if pruned {
+            let _ = self.conn.execute_batch("PRAGMA incremental_vacuum(256);");
+        }
+        Ok(())
     }
 
     /// Add pending deltas and clear expired/over-quota rows in one transaction.

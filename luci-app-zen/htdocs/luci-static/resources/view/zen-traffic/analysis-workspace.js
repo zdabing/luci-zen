@@ -511,6 +511,7 @@ return baseclass.extend({async render(data){
    history.replaceState(null,'',url);
    requestAnimationFrame(()=>{
     if(name==='overview')syncTrendVisibility();
+    else if(name==='apps')timeline.apps?.resume?.();
     else if(name==='rates')renderRateCard();
    });
   }
