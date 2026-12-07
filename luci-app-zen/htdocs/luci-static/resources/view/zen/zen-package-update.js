@@ -8,7 +8,8 @@ const access = rpc.declare({ object: 'session', method: 'access', params: ['scop
 const stages = () => ({ queued: _('Preparing update…'), checking: _('Checking package…'), downloading: _('Downloading on router…'),
 	verifying: _('Verifying package…'), installing: _('Installing package…'), restarting: _('Restarting traffic service…'),
 	success: _('Update completed.'), failed: _('Update failed.') });
-const names = () => ({ 'luci-theme-zen': _('Zen theme'), 'luci-app-zen-traffic': _('Zen traffic interface'), 'zen-traffic': _('Zen traffic service') });
+const names = () => ({ 'luci-app-zen': _('Zen interface'), 'luci-zen': _('Zen backend'),
+	'luci-theme-zen': _('Zen theme'), 'luci-app-zen-traffic': _('Zen traffic interface'), 'zen-traffic': _('Zen traffic service') });
 const errors = () => ({ busy: _('Another update is running.'), invalid_request: _('Invalid update request.'),
 	apk_required: _('This updater requires an APK-based OpenWrt system.'), not_installed: _('The selected package is not installed.'),
 	incompatible: _('The package does not match this router.'), checksum: _('Package verification failed; nothing was installed.'),
@@ -47,26 +48,28 @@ return baseclass.extend({
 		this.onChange?.();
 	},
 	async install(name, tag) {
-		if (this.busy || !this.available || !this.canWrite) return;
+		if (this.busy || !this.available || !this.canWrite) return false;
 		this.busy = true; this.onChange?.(); this.node.hidden = false; this.log.hidden = true;
 		this.text.textContent = _('Preparing update…');
 		const generation = this.generation;
 		try {
 			const reply = await start(name, tag);
-			if (generation !== this.generation) return;
+			if (generation !== this.generation) return false;
 			if (!reply?.ok) throw Error(errors()[reply?.error] || _('Unable to start the update service.'));
 			this.show(reply); this.watch();
+			return true;
 		} catch (error) {
-			if (generation !== this.generation) return;
+			if (generation !== this.generation) return false;
 			// A lost response can occur while rpcd reloads. Resume the server job before allowing a retry.
 			try {
 				const state = await status();
-				if (generation !== this.generation) return;
+				if (generation !== this.generation) return false;
 				if (state?.busy || (state?.job?.package === name && state.job.tag === tag && state.job.started >= Date.now() / 1000 - 30)) {
-					this.show(state); this.watch(); return;
+					this.show(state); this.watch(); return true;
 				}
 			} catch (e) {}
 			this.busy = false; this.text.textContent = error.message || _('Unable to start the update service.'); this.onChange?.();
+			return false;
 		}
 	},
 	watch() {

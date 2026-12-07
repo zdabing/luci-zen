@@ -152,18 +152,17 @@ impl Policies {
         self.get(mac).mode != Mode::Off
     }
     pub fn restore(&mut self, bpf: &mut aya::Ebpf) -> Result<(), String> {
-        zen_bpf::p2p::set_global(bpf, self.global.runtime(self.epoch)?)?;
+        if self.global.mode != Mode::Off {
+            zen_bpf::p2p::set_global(bpf, self.global.runtime(self.epoch)?)?;
+        }
         for (mac, p) in &self.entries {
-            let value = if p.mode != Mode::Off || self.global.mode != Mode::Off {
-                Some(p.runtime(self.epoch)?)
-            } else {
-                None
-            };
-            zen_bpf::p2p::set_entry(
-                bpf,
-                crate::daemon::parse_mac(mac).ok_or("invalid_mac")?,
-                value,
-            )?;
+            if p.mode != Mode::Off || self.global.mode != Mode::Off {
+                zen_bpf::p2p::set_entry(
+                    bpf,
+                    crate::daemon::parse_mac(mac).ok_or("invalid_mac")?,
+                    Some(p.runtime(self.epoch)?),
+                )?;
+            }
         }
         Ok(())
     }

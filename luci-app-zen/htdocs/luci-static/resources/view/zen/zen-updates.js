@@ -43,6 +43,9 @@ return baseclass.extend({
 	build() {
 		this.generation = (this.generation || 0) + 1;
 		this.busy = false;
+		this.pendingUpdates = [];
+		this.queue = [];
+		this.batchInstalledUi = false;
 		this.values = {};
 		this.outputs = {};
 		const version = (id, label) => {
@@ -50,22 +53,41 @@ return baseclass.extend({
 			this.outputs[id] = E('div', { class: 'zen-version-status' });
 			return E('div', { class: 'zen-version-item' }, [E('div', { class: 'zen-version-label' }, [E('span', {class:'zen-version-name'}, label), E('div',{class:'zen-version-current'},[E('span',{},_('Current version')),this.values[id]])]), this.outputs[id]]);
 		};
-		this.refresh = E('button', { class: 'btn zen-update-refresh', type: 'button', click: () => this.reload() }, _('Refresh versions'));
+		this.refresh = E('button', { class: 'btn zen-update-refresh', type: 'button', click: () => {
+			this.lastReleases = null; this.pendingUpdates = []; this.queue = []; this.batchInstalledUi = false;
+			this.reload();
+		} }, _('Refresh versions'));
 		this.check = E('button', { class: 'btn cbi-button-action zen-update-check', type: 'button', disabled: true, click: () => this.checkUpdates() }, _('Check for updates'));
+		this.updateAll = E('button', { class: 'btn cbi-button-action zen-update-all', type: 'button', hidden: true, click: () => this.installAll() }, _('Update all'));
 		this.details = E('p', { class: 'zen-update-note' });
 		this.results = E('div', { class: 'zen-update-results', 'aria-live': 'polite', 'aria-atomic': 'true' }, _('Updates have not been checked.'));
 		this.links = E('div', { class: 'zen-update-actions zen-update-links' });
 		this.updater = Object.create(packageUpdate);
 		const progress = this.updater.render(() => this.updateButtons(), async job => {
+			if (job.stage === 'success' && job.package === 'luci-app-zen') this.batchInstalledUi = true;
+			if (job.stage === 'success' && this.queue.length > 0) {
+				await this.reload();
+				if (this.lastReleases) this.renderReleases(this.lastReleases);
+				if (!this.panel.isConnected) { this.queue = []; return; }
+				const next = this.queue.shift();
+				this.updateButtons();
+				const started = await this.updater.install(next.name, next.tag);
+				if (!started) { this.queue = []; this.updateButtons(); }
+				return;
+			}
+			this.queue = [];
 			await this.reload();
-			if (this.lastReleases) for (const name of model.PACKAGES)
-				this.outputs[name].replaceChildren(this.result(name, model.select(this.lastReleases, this.board, name)));
-			if (job.stage === 'success' && job.package === 'luci-app-zen') {
-				this.updater.node.append(E('button', { type: 'button', class: 'btn', click: () => window.location.reload() }, _('Reload page')));
+			if (this.lastReleases) this.renderReleases(this.lastReleases);
+			if (job.stage === 'success' && (job.package === 'luci-app-zen' || this.batchInstalledUi)) {
+				this.batchInstalledUi = false;
+				if (!this.updater.node.querySelector('.zen-update-reload'))
+					this.updater.node.append(E('button', { type: 'button', class: 'btn zen-update-reload', click: () => window.location.reload() }, _('Reload page')));
+			} else if (job.stage !== 'success') {
+				this.batchInstalledUi = false;
 			}
 		});
 		this.panel = E('section', { id: 'zen-updates', class: 'zen-updates', 'aria-labelledby': 'zen-updates-title' }, [
-			E('div', { class: 'zen-update-heading' }, [E('h2', { id: 'zen-updates-title' }, _('Versions & updates')), E('div', { class: 'zen-update-actions' }, [this.refresh, this.check])]),
+			E('div', { class: 'zen-update-heading' }, [E('h2', { id: 'zen-updates-title' }, _('Versions & updates')), E('div', { class: 'zen-update-actions' }, [this.refresh, this.check, this.updateAll])]),
 			E('div', { class: 'zen-version-grid', 'aria-live': 'polite' }, model.PACKAGES.map((name, i) => version(name, titles()[i]))),
 			E('div',{class:'zen-update-footer'},[this.details, progress, this.results, this.links])
 		]);
@@ -75,9 +97,40 @@ return baseclass.extend({
 	start() { this.ready = this.reload(); return this.ready; },
 	updateButtons() {
 		if (!this.updater) return;
-		this.refresh.disabled = this.check.disabled = this.busy || this.updater.busy;
+		const running = this.busy || this.updater.busy || this.queue.length > 0;
+		this.refresh.disabled = this.check.disabled = running;
+		const canBatch = this.updater.available && this.updater.canWrite && this.pendingUpdates.length > 1;
+		this.updateAll.hidden = !canBatch && !this.queue.length;
+		this.updateAll.disabled = running || !canBatch;
+		this.updateAll.textContent = this.queue.length ? _('Updating all…') : _('Update all');
 		for (const button of this.panel?.querySelectorAll('.zen-update-install') || [])
-			button.disabled = this.busy || this.updater.busy || !this.updater.canWrite;
+			button.disabled = running || !this.updater.canWrite;
+	},
+	renderReleases(available) {
+		for (const name of model.PACKAGES)
+			this.outputs[name].replaceChildren(this.result(name, model.select(available, this.board, name)));
+		const pending = [];
+		for (const name of ['luci-zen', 'luci-app-zen']) {
+			const current = this.packages?.[name];
+			const found = model.select(available, this.board, name);
+			const file = found.state === 'matched' ? found.meta.packages.find(p => p.name === name) : null;
+			if (current && file && model.compare(current, file.version) < 0)
+				pending.push({ name, tag: found.meta.tag, version: file.version });
+		}
+		this.pendingUpdates = pending;
+		this.updateButtons();
+	},
+	async installAll() {
+		if (this.busy || this.updater.busy || !this.updater.available || !this.updater.canWrite || this.pendingUpdates.length < 2) return;
+		const [first, ...rest] = this.pendingUpdates;
+		this.queue = rest;
+		this.batchInstalledUi = false;
+		this.updateButtons();
+		const started = await this.updater.install(first.name, first.tag);
+		if (!started) {
+			this.queue = [];
+			this.updateButtons();
+		}
 	},
 
 	async reload() {
@@ -120,13 +173,14 @@ return baseclass.extend({
 		this.busy = true; this.check.disabled = this.refresh.disabled = true;
 		this.results.replaceChildren(document.createTextNode(_('Checking releases…')));
 		for (const name of model.PACKAGES) this.outputs[name].replaceChildren();
+		this.pendingUpdates = [];
 		try {
 			let result;
 			try {
 				const available = await releases();
 				this.lastReleases = available;
 				if (generation !== this.generation || !this.panel.isConnected) return;
-				for (const name of model.PACKAGES) this.outputs[name].replaceChildren(this.result(name, model.select(available, this.board, name)));
+				this.renderReleases(available);
 				result = this.panel.querySelector('a[href*="/releases/download/"]') ? E('p', { class: 'zen-update-note' },
 					this.updater.available ? _('Updates are downloaded, verified and installed by the router. Keep power connected during installation.') :
 					_('Install the new Zen interface once to enable updates directly on the router.')) : null;
@@ -156,8 +210,8 @@ return baseclass.extend({
 			if (current && cmp < 0) {
 				if (this.updater.available) {
 					const button = E('button', { class: 'btn cbi-button-action zen-update-install', type: 'button',
-						click: () => this.updater.install(name, m.tag) }, this.updater.canWrite ? _('Update') : _('Read only'));
-					button.disabled = this.updater.busy || !this.updater.canWrite; items.push(button);
+						click: () => { this.queue = []; this.batchInstalledUi = false; this.updater.install(name, m.tag); } }, this.updater.canWrite ? _('Update') : _('Read only'));
+					button.disabled = this.busy || this.updater.busy || this.queue.length > 0 || !this.updater.canWrite; items.push(button);
 				}
 				items.push(E('details', { class: 'zen-update-file' }, [E('summary', {}, _('Package details')), E('span', {}, file.filename), E('code', {}, 'SHA256: ' + file.sha256),
 					E('a', { href: repo + '/releases/download/' + encodeURIComponent(m.tag) + '/' + encodeURIComponent(file.filename), target: '_blank', rel: 'noopener noreferrer' }, _('Download APK'))]));

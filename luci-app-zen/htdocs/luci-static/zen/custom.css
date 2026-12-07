@@ -409,6 +409,10 @@ dialog.zen-dash-disk-dialog::backdrop { background: var(--modal-mask); }
 #zen-updates .zen-update-refresh { background: var(--bg-panel); color: var(--text-secondary); border-color: var(--line); }
 #zen-updates .zen-update-check { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 #zen-updates .zen-update-check:hover:not(:disabled) { background: var(--accent-press); border-color: var(--accent-press); color: var(--on-accent); }
+#zen-updates .zen-update-all { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+#zen-updates .zen-update-all:hover:not(:disabled) { background: var(--accent-press); border-color: var(--accent-press); color: var(--on-accent); }
+#zen-updates .zen-update-actions:has(.zen-update-all:not([hidden])) .zen-update-check { background: var(--bg-panel); color: var(--text); border-color: var(--line); font-weight: 500; }
+#zen-updates .zen-update-actions:has(.zen-update-all:not([hidden])) .zen-update-check:hover:not(:disabled) { background: var(--bg-panel); color: var(--text); border-color: var(--line-strong, var(--line)); }
 #zen-updates .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #zen-updates .zen-version-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border-top: 0; }
 #zen-updates .zen-version-item {

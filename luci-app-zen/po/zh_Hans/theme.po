@@ -442,6 +442,12 @@ msgstr "刷新版本"
 msgid "Check for updates"
 msgstr "检查更新"
 
+msgid "Update all"
+msgstr "全部更新"
+
+msgid "Updating all…"
+msgstr "正在全部更新…"
+
 msgid "Updates have not been checked."
 msgstr "尚未检查更新。"
 

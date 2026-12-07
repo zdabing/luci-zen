@@ -84,9 +84,11 @@ pub fn set_entry(bpf: &mut Ebpf, mac: MacKey, value: Option<P2pPolicy>) -> Resul
                 .map_err(|_| "p2p_unavailable")?;
         match stats.get(&mac, 0) {
             Ok(_) => {}
-            Err(MapError::KeyNotFound) => stats
-                .insert(mac, P2pCounters::default(), 1)
-                .map_err(|_| "p2p_apply_failed")?,
+            Err(MapError::KeyNotFound) => match stats.insert(mac, P2pCounters::default(), 1) {
+                Ok(()) => {}
+                Err(_) if stats.get(&mac, 0).is_ok() => {}
+                Err(_) => return Err("p2p_apply_failed".into()),
+            },
             Err(_) => return Err("p2p_apply_failed".into()),
         }
     }
@@ -94,8 +96,13 @@ pub fn set_entry(bpf: &mut Ebpf, mac: MacKey, value: Option<P2pPolicy>) -> Resul
         HashMap::try_from(bpf.map_mut("p2p_policies").ok_or("p2p_unavailable")?)
             .map_err(|_| "p2p_unavailable")?;
     match value {
-        None => match policies.remove(&mac) {
-            Ok(()) | Err(MapError::KeyNotFound) => Ok(()),
+        None => match policies.get(&mac, 0) {
+            Ok(_) => match policies.remove(&mac) {
+                Ok(()) | Err(MapError::KeyNotFound) => Ok(()),
+                Err(_) if matches!(policies.get(&mac, 0), Err(MapError::KeyNotFound)) => Ok(()),
+                Err(_) => Err("p2p_apply_failed".into()),
+            },
+            Err(MapError::KeyNotFound) => Ok(()),
             Err(_) => Err("p2p_apply_failed".into()),
         },
         Some(v) => policies
