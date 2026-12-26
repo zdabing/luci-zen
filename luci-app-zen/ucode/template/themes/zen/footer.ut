@@ -5,7 +5,7 @@
  Licensed to the public under the Apache License 2.0.
 -#}
 			{% if (!blank_page): %}
-					</div>
+					</main>
 					<footer>
 						<span>
 							{{ _('Powered by') }}

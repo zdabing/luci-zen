@@ -14,7 +14,7 @@
   min-height: 36px; padding: 6px 13px; border-radius: 999px; font-size: 13.5px; font-weight: 550;
 }
 :root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li > a:hover {
-  background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text);
+  background: color-mix(in oklab, var(--text) 6%, transparent); color: var(--text);
 }
 :root[data-skin="meridian"][data-layout="top"] .main-left .slide-menu {
   background: var(--bg-glass); border: 1px solid var(--line); border-radius: 14px;
@@ -34,7 +34,7 @@
 :root[data-skin="meridian"] .zc-app-nav a:hover { background: var(--bg-panel); border-color: var(--line); color: var(--text); }
 :root[data-skin="meridian"] .zc-app-nav a[aria-current="page"] {
   background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--accent) 28%, transparent);
 }
 :root[data-skin="meridian"] .zc-app-nav a[aria-current="page"] .apple-nav-icon { color: var(--on-accent); }
 
@@ -42,7 +42,7 @@
 :root[data-skin="meridian"]:not([data-layout="top"]) .main-left .nav > li.active:not(.slide) > a,
 :root[data-skin="meridian"]:not([data-layout="top"]) body.sidebar-collapsed .main-left .nav > li.active > a {
   background: var(--accent); color: var(--on-accent); border-radius: 10px; font-weight: 600;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--accent) 24%, transparent);
 }
 :root[data-skin="meridian"]:not([data-layout="top"]) .main-left .nav > li.slide.active > a {
   background: var(--bg-nested); color: var(--text); border-radius: 10px; font-weight: 600; box-shadow: none;
@@ -53,7 +53,7 @@
 }
 :root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li.active > a {
   background: var(--accent); color: var(--on-accent); border-radius: 999px; font-weight: 600;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--accent) 26%, transparent);
 }
 :root[data-skin="meridian"][data-layout="top"] #mainmenu .nav > li.active > a:hover {
   background: var(--accent-press); color: var(--on-accent);
@@ -85,7 +85,7 @@
   background: var(--bg-micro); border: 1px solid var(--line); border-radius: var(--radius-micro);
 }
 :root[data-skin="meridian"] .zen-dash-devices .zen-dash-dev-row:hover {
-  background: var(--bg-micro); border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: var(--bg-micro); border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
 }
 :root[data-skin="meridian"] .rf-health :is(.rf-health-metric, .zen-dash-health-metric),
 :root[data-skin="meridian"] .rf-router .zen-dash-connection,
@@ -112,11 +112,11 @@
 }
 
 /* Modals, Drawers & Mobile Tab Bar: frosted depth */
-:root[data-skin="meridian"] :is(.zen-device-drawer, .zen-preferences-dialog, #modal_overlay > .modal) {
+:root[data-skin="meridian"] :is(.zen-device-drawer, .zen-preferences-dialog, .zen-dash-disk-dialog, .zen-ct-dialog, #modal_overlay > .modal:not(:has(.bb-modal-content))) {
   background: var(--bg-panel); box-shadow: var(--shadow-menu);
 }
-:root[data-skin="meridian"] :is(.zen-device-drawer, .zen-dash-disk-dialog, .zen-preferences-dialog)::backdrop {
-  background: var(--modal-mask); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+:root[data-skin="meridian"] dialog:is(.zen-device-drawer, .zen-dash-disk-dialog, .zen-preferences-dialog, .zen-ct-dialog)[open]:where(:not([data-closing]))::backdrop {
+  background-color: var(--modal-mask); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 :root[data-skin="meridian"] #modal_overlay {
   background: var(--modal-mask); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -126,19 +126,25 @@
 }
 
 :root[data-skin="meridian"] :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
-:root[data-skin="meridian"] :is(.rf-copy, .rf-system-button, .zen-pref-choice) { transition: background-color .15s, border-color .15s, transform .15s; }
-:root[data-skin="meridian"] .zen-pref-choice:active { transform: scale(.985); }
+:root[data-skin="meridian"] :is(.rf-copy, .rf-system-button, .zen-pref-choice) { transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out); }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-skin="meridian"] .zen-pref-choice:active { scale: .985; }
+}
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   :root[data-skin="meridian"] :is(.rf-router, .rf-live, .rf-share-bounded, .zen-dash-devices) { padding: 16px; }
   :root[data-skin="meridian"] :is(.btn, .cbi-button) { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-skin="meridian"] :is(.rf-copy, .rf-system-button, .zen-pref-choice) { transition: none; transform: none; }
+  :root[data-skin="meridian"] :is(.rf-copy, .rf-system-button, .zen-pref-choice) { scale: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-skin="meridian"] :is(body > header, .main-left, .zen-mobile-tabbar, .cbi-page-actions) {
+  :root[data-skin="meridian"] :is(body > header, .main-left, .zen-mobile-tabbar, .cbi-page-actions, #modal_overlay) {
     background: var(--bg-panel); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  :root[data-skin="meridian"] #modal_overlay { background: var(--modal-mask); }
+  :root[data-skin="meridian"] dialog:is(.zen-device-drawer, .zen-dash-disk-dialog, .zen-preferences-dialog, .zen-ct-dialog)[open]::backdrop {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
   }
 }
 @media (forced-colors: active) {

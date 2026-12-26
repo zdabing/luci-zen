@@ -33,7 +33,8 @@
 		<meta charset="utf-8">
 		<title>{{ striptags(`${boardinfo.hostname ?? '?'}${dispatched?.title ? ` | ${_(dispatched.title)}` : ''}`) }}</title>
 		<script src="{{ media }}/preferences.js?v={{ pkgmtime }}"></script>
-		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<meta name="color-scheme" content="light dark">
 		<meta name="darkreader-lock">
 		<link rel="stylesheet" href="{{ media }}/cascade.css?v={{ pkgmtime }}">
 		<link rel="stylesheet" href="{{ media }}/mobile.css?v={{ pkgmtime }}">
@@ -60,12 +61,13 @@
 
 	<body class="lang_{{ dispatcher.lang }} {{ ctx.authsession ? 'logged-in' : '' }} {{ length(ctx.path) ? `node-${join('-', ctx.path)}` : 'node-main-login' }}" data-page="{{ entityencode(join('-', length(ctx.request_path) ? ctx.request_path : ctx.path), true) }}">
 		{% if (!blank_page): %}
+		<a class="sg-skip" href="#zen-main-content">{{ _('Skip to main content') }}</a>
 		<header>
 			<div class="fill">
 				<div class="container">
 					<button type="button" class="showSide" title="{{ _('Toggle menu') }}" aria-label="{{ _('Toggle menu') }}" aria-controls="mainmenu" aria-expanded="true"></button>
 					<a id="logo" href="{{ ctx.authsession ? dispatcher.build_url(dispatcher.lookup('admin/zen') ? 'admin/zen' : 'admin/status/overview') : '#' }}">
-						<img src="{{ media }}/logo.svg?v={{ pkgmtime }}" alt="Zen">
+						<img src="{{ media }}/logo.svg?v={{ pkgmtime }}" alt="Zen" width="28" height="28">
 					</a>
 					<a class="brand" href="{{ ctx.authsession ? dispatcher.build_url(dispatcher.lookup('admin/zen') ? 'admin/zen' : 'admin/status/overview') : '#' }}">{{ striptags(`${boardinfo.hostname ?? '?'}`) }}</a>
 					<span class="status" id="indicators"></span>
@@ -92,9 +94,9 @@
 		</header>
 		<div class="main">
 			<div class="loading"><span><div class="loading-img"></div>{{ _('Collecting data...') }}</span></div>
-			<div class="main-left" id="mainmenu" style="display:none">
+			<nav class="main-left" id="mainmenu" aria-label="{{ _('Main navigation') }}" style="display:none">
 				<a class="zen-side-brand" href="{{ ctx.authsession ? dispatcher.build_url(dispatcher.lookup('admin/zen') ? 'admin/zen' : 'admin/status/overview') : '#' }}" title="{{ striptags(`${boardinfo.hostname ?? '?'}`) }}">
-					<img src="{{ media }}/logo.svg?v={{ pkgmtime }}" alt="Zen">
+					<img src="{{ media }}/logo.svg?v={{ pkgmtime }}" alt="Zen" width="28" height="28">
 					<span class="zen-side-brand-name">{{ striptags(`${boardinfo.hostname ?? '?'}`) }}</span>
 				</a>
 				<div class="sidebar-footer">
@@ -118,14 +120,14 @@
 						</button>
 					</div>
 				</div>
-			</div>
+			</nav>
 			<div class="main-right">
 				<div class="modemenu-buttons" style="display:none">
 					<ul id="modemenu"></ul>
 				</div>
 				<div class="darkMask"></div>
 				<div id="maincontent">
-					<div class="container">
+					<main id="zen-main-content" class="container">
 						{% if (getuid() == 0 && getspnam('root')?.pwdp === '' && ctx.authsession): %}
 							<div class="alert-message warning">
 								<h4>{{ _('No password set!') }}</h4>

@@ -255,8 +255,9 @@ return baseclass.extend({
 
 	showDiskInfo() {
 		const disk = this.diskInfo;
-		const dialog = E('dialog', { 'class': 'zen-dash-disk-dialog', 'aria-labelledby': 'zen-disk-dialog-title' });
-		const closeX = E('button', { type: 'button', 'class': 'zen-pref-close', 'aria-label': _('Close'), click: () => dialog.close() }, '×');
+		const dialog = E('dialog', { 'class': 'zen-dash-disk-dialog', 'aria-labelledby': 'zen-disk-dialog-title', closedby: 'any' });
+		const dismiss = () => window.ZenAppearance?.closeDialog ? window.ZenAppearance.closeDialog(dialog) : dialog.close();
+		const closeX = E('button', { type: 'button', 'class': 'zen-pref-close', 'aria-label': _('Close'), click: dismiss }, '×');
 		const head = E('div', { 'class': 'zen-dialog-head' }, [
 			E('h3', { id: 'zen-disk-dialog-title' }, _('Storage')),
 			closeX
@@ -273,15 +274,22 @@ return baseclass.extend({
 				])
 			])
 		]);
-		const closeBtn = E('button', { type: 'button', 'class': 'cbi-button cbi-button-positive', click: () => dialog.close() }, _('Close'));
+		const closeBtn = E('button', { type: 'button', 'class': 'cbi-button cbi-button-positive', click: dismiss }, _('Close'));
 		const actions = E('div', { 'class': 'zen-dialog-actions' }, [closeBtn]);
 		dialog.append(head, body, actions);
-		dialog.addEventListener('click', ev => {
-			if (ev.target !== dialog) return;
-			const r = dialog.getBoundingClientRect();
-			if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) dialog.close();
+		dialog.addEventListener('cancel', ev => {
+			if (ev.cancelable) { ev.preventDefault(); dismiss(); }
 		});
-		dialog.addEventListener('close', () => dialog.remove());
+		if (!('closedBy' in HTMLDialogElement.prototype)) {
+			const outside = ev => {
+				const r = dialog.getBoundingClientRect();
+				return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+			};
+			let pressedOutside = false;
+			dialog.addEventListener('pointerdown', ev => { pressedOutside = outside(ev); });
+			dialog.addEventListener('pointerup', ev => { if (pressedOutside && outside(ev)) dismiss(); pressedOutside = false; });
+		}
+		dialog.addEventListener('close', () => dialog.remove(), { once: true });
 		document.body.appendChild(dialog);
 		dialog.showModal();
 	},

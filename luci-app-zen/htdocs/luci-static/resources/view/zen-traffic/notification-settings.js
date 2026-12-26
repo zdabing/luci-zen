@@ -80,12 +80,16 @@ return baseclass.extend({
  markDirty(){this.dirty=true;this.editRevision=(this.editRevision||0)+1;if(this.dirtyState)this.dirtyState.textContent=_('Unsaved changes');if(this.undoButton)this.undoButton.disabled=!!this.saving;},
  channel(name,label,config){
   const enabled=toggle(label,config.enabled);
-  const webhook=E('input',{type:'password',autocomplete:'off',value:'',spellcheck:false,placeholder:config.has_webhook?_('Saved · leave blank to keep'):_('Webhook URL'),'aria-label':label+' Webhook'});
-  const secret=E('input',{type:'password',autocomplete:'off',value:'',placeholder:config.has_secret?_('Saved · leave blank to keep'):_('Optional'),'aria-label':label+' '+_('Signing secret')});
+  const canMask=!!(window.CSS&&CSS.supports&&CSS.supports('-webkit-text-security','disc'));
+  const secretAttrs={type:canMask?'text':'password',autocomplete:'off',autocorrect:'off',autocapitalize:'off',spellcheck:false,'data-bwignore':'true','data-1p-ignore':'true','data-lpignore':'true','data-form-type':'other',value:''};
+  const webhook=E('input',Object.assign({},secretAttrs,{class:canMask?'zen-secret-masked':'',placeholder:config.has_webhook?_('Saved · leave blank to keep'):_('Webhook URL'),'aria-label':label+' Webhook'}));
+  const secret=E('input',Object.assign({},secretAttrs,{class:canMask?'zen-secret-masked':'',placeholder:config.has_secret?_('Saved · leave blank to keep'):_('Optional'),'aria-label':label+' '+_('Signing secret')}));
+  let webhookVisible=false;
+  const setWebhookVisible=next=>{webhookVisible=!!next;if(canMask)webhook.classList.toggle('zen-secret-masked',!webhookVisible);else webhook.type=webhookVisible?'text':'password';show.textContent=webhookVisible?_('Hide'):_('Show');show.setAttribute('aria-label',(webhookVisible?_('Hide %s'):_('Show %s')).format(label+' Webhook'));};
   const result=E('p',{class:'zen-notify-result',role:'status'});
   const button=E('button',{type:'button',class:'cbi-button',click:()=>this.test(name)},_('Send test'));
-  const show=E('button',{type:'button',class:'zc-reveal',hidden:true,'aria-label':_('Show %s').format(label+' Webhook'),click:()=>{if(!webhook.value)return;const visible=webhook.type==='password';webhook.type=visible?'text':'password';show.textContent=visible?_('Hide'):_('Show');show.setAttribute('aria-label',(visible?_('Hide %s'):_('Show %s')).format(label+' Webhook'));}},_('Show'));
-  const syncShow=()=>{const hasText=webhook.value.length>0;show.hidden=!hasText;if(!hasText){webhook.type='password';show.textContent=_('Show');show.setAttribute('aria-label',_('Show %s').format(label+' Webhook'));}};
+  const show=E('button',{type:'button',class:'zc-reveal',hidden:true,'aria-label':_('Show %s').format(label+' Webhook'),click:()=>{if(!webhook.value)return;setWebhookVisible(!webhookVisible);}},_('Show'));
+  const syncShow=()=>{const hasText=webhook.value.length>0;show.hidden=!hasText;if(!hasText)setWebhookVisible(false);};
   webhook.addEventListener('input',syncShow);
   const wrap=E('div',{class:'zc-secret-input'},[webhook,show]);
   const row=E('label',{class:'zc-form-row'},[E('span',{},'Webhook'),wrap]);

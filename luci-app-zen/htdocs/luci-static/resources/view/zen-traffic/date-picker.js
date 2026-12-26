@@ -64,9 +64,12 @@ function create(field, options = {}) {
 		const grid = E('div', { class: 'zen-date-days', role: 'group', 'aria-labelledby': id });
 		const todayButton = E('button', { type: 'button', class: 'zen-date-today' }, _('Today'));
 		todayButton.disabled = !selectable(today, field.min, field.max);
-		const dialog = E('dialog', { class: 'zen-date-dialog', 'aria-labelledby': id }, [E('div', { class: 'zen-date-heading' }, [title, previous, next, dismiss]), weekdays, grid, E('div', { class: 'zen-date-footer' }, todayButton)]);
+		const dialog = E('dialog', { class: 'zen-date-dialog', 'aria-labelledby': id, closedby: 'any' }, [E('div', { class: 'zen-date-heading' }, [title, previous, next, dismiss]), weekdays, grid, E('div', { class: 'zen-date-footer' }, todayButton)]);
 		popup = dialog;
-		function close() { dialog.close(); cleanup(); }
+		function close() {
+			if (window.ZenAppearance?.closeDialog) window.ZenAppearance.closeDialog(dialog);
+			else { dialog.close(); cleanup(); }
+		}
 		let cleaned = false;
 		function cleanup() {
 			if (cleaned) return; cleaned = true; popup = null;
@@ -114,7 +117,15 @@ function create(field, options = {}) {
 		});
 		dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
 		dialog.addEventListener('close', cleanup, { once: true });
-		dialog.addEventListener('click', event => { const box = dialog.getBoundingClientRect(); if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) close(); });
+		if (!('closedBy' in HTMLDialogElement.prototype)) {
+			const outside = event => {
+				const box = dialog.getBoundingClientRect();
+				return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+			};
+			let pressedOutside = false;
+			dialog.addEventListener('pointerdown', event => { pressedOutside = outside(event); });
+			dialog.addEventListener('pointerup', event => { if (pressedOutside && outside(event)) close(); pressedOutside = false; });
+		}
 		document.body.appendChild(dialog); draw(); dialog.showModal(); position(); focusDay();
 		trigger.setAttribute('aria-expanded', 'true'); window.addEventListener('resize', position);
 	});

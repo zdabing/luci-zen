@@ -58,6 +58,7 @@ return baseclass.extend({
 			sideCollapse.addEventListener('click', ui.createHandlerFn(this, 'handleSidebarToggle'));
 		if (darkMask)
 			darkMask.addEventListener('click', ui.createHandlerFn(this, 'handleSidebarMask'));
+		this.bindMobileDrawerSwipe();
 		document.addEventListener('click', ev => {
 			if ((this.isTopNavigation() || this.isRailNavigation()) && !ev.target.closest('#mainmenu')) this.closeTopMenus();
 		});
@@ -303,6 +304,62 @@ return baseclass.extend({
 			container.appendChild(this.renderTabMenu(activeNode, url + '/' + activeNode.name, l));
 
 		return ul;
+	},
+
+	bindMobileDrawerSwipe() {
+		const mainLeft = document.querySelector('.main-left');
+		const darkMask = document.querySelector('.darkMask');
+		if (!mainLeft) return;
+		let startX = 0, startY = 0, startTime = 0, dx = 0, dragging = false, decided = false;
+		const resetInline = () => {
+			document.body.classList.remove('sidebar-dragging');
+			mainLeft.style.transform = '';
+			if (darkMask) darkMask.style.opacity = '';
+			dragging = false; decided = false; dx = 0;
+		};
+		mainLeft.addEventListener('touchstart', ev => {
+			if (window.innerWidth > MOBILE_BP || !document.body.classList.contains('sidebar-open') || ev.touches.length !== 1) return;
+			const t = ev.touches[0];
+			startX = t.clientX; startY = t.clientY; startTime = Date.now();
+			dx = 0; dragging = false; decided = false;
+		}, { passive: true });
+		mainLeft.addEventListener('touchmove', ev => {
+			if (!startTime || ev.touches.length !== 1) return;
+			const t = ev.touches[0];
+			const deltaX = t.clientX - startX;
+			const deltaY = t.clientY - startY;
+			if (!decided) {
+				if (Math.hypot(deltaX, deltaY) < 8) return;
+				decided = true;
+				if (deltaX < 0 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
+					dragging = true;
+					document.body.classList.add('sidebar-dragging');
+				}
+			}
+			if (!dragging) return;
+			dx = Math.min(0, deltaX);
+			mainLeft.style.transform = `translateX(${dx}px)`;
+			if (darkMask) {
+				const w = mainLeft.offsetWidth || 280;
+				darkMask.style.opacity = String(Math.max(0, Math.min(1, 1 + dx / w)));
+			}
+		}, { passive: true });
+		const endDrag = () => {
+			if (!startTime) return;
+			const wasDragging = dragging;
+			const moved = dx;
+			const elapsed = Math.max(1, Date.now() - startTime);
+			startTime = 0;
+			if (!wasDragging) { resetInline(); return; }
+			const w = mainLeft.offsetWidth || 280;
+			const velocity = Math.abs(moved) / elapsed;
+			resetInline();
+			if (Math.abs(moved) > w * 0.28 || (velocity > 0.45 && Math.abs(moved) > 36)) {
+				this.setSidebarOpen(false);
+			}
+		};
+		mainLeft.addEventListener('touchend', endDrag, { passive: true });
+		mainLeft.addEventListener('touchcancel', endDrag, { passive: true });
 	},
 
 	setSidebarOpen(open) {

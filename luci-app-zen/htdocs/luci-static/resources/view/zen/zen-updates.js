@@ -25,18 +25,15 @@ function menuNode(tree, route) {
 }
 
 async function releases() {
-	const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
-	try {
-		const response = await fetch('https://api.github.com/repos/' + model.REPO + '/releases?per_page=100', {
-			credentials: 'omit', referrerPolicy: 'no-referrer', headers: { Accept: 'application/vnd.github+json' }, signal: controller.signal
-		});
-		if (!response.ok) throw Error(response.status === 403 || response.status === 429 ? 'rate' : response.status === 404 ? 'missing' : 'network');
-		const body = await response.text();
-		if (body.length > 4 * 1024 * 1024) throw Error('response');
-		const data = JSON.parse(body);
-		if (!Array.isArray(data) || data.length > 100) throw Error('response');
-		return data;
-	} finally { clearTimeout(timer); }
+	const response = await fetch('https://api.github.com/repos/' + model.REPO + '/releases?per_page=100', {
+		credentials: 'omit', referrerPolicy: 'no-referrer', headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000)
+	});
+	if (!response.ok) throw Error(response.status === 403 || response.status === 429 ? 'rate' : response.status === 404 ? 'missing' : 'network');
+	const body = await response.text();
+	if (body.length > 4 * 1024 * 1024) throw Error('response');
+	const data = JSON.parse(body);
+	if (!Array.isArray(data) || data.length > 100) throw Error('response');
+	return data;
 }
 
 return baseclass.extend({

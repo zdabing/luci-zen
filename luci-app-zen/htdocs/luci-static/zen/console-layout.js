@@ -45,13 +45,14 @@
 
  function ensureMobileTabBar() {
   if (document.querySelector('.zen-mobile-tabbar')) return;
+  const hasTr = typeof window._ === 'function';
   const nav = document.createElement('nav');
   nav.className = 'zen-mobile-tabbar';
-  nav.setAttribute('aria-label', '控制台导航');
+  nav.setAttribute('aria-label', hasTr ? _('Main navigation') : '主导航');
   const items = [
-   ['dashboard', 'realtime', '概览'],
-   ['history', 'analysis', '分析'],
-   ['settings', 'settings', '设置']
+   ['dashboard', 'realtime', hasTr ? _('Realtime') : '实时'],
+   ['history', 'analysis', hasTr ? _('Analysis') : '分析'],
+   ['settings', 'settings', hasTr ? _('Settings') : '设置']
   ];
   for (const [id, luciPath, label] of items) {
    const a = document.createElement('a');

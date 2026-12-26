@@ -4,6 +4,17 @@
  */
 
 :root {
+  color-scheme: light dark;
+  scrollbar-color: var(--scroll-thumb) transparent;
+  accent-color: var(--accent);
+  interpolate-size: allow-keywords;
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --target-size: 24px;
+  --radius-modal: 22px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
 
@@ -99,7 +110,7 @@
   --rf-green: var(--dl);
   --rf-green-bg: var(--accent-soft);
   --rf-up: var(--ul);
-  --rf-up-bg: color-mix(in srgb, var(--ul) 10%, var(--bg-panel));
+  --rf-up-bg: color-mix(in oklab, var(--ul) 10%, var(--bg-panel));
   --shadow: none;
   --shadow-sm: none;
   --shadow-glow: none;
@@ -373,7 +384,15 @@
 }
 
 /* Base Shell & Pure-Surface Micro-Cards */
+html {
+  scroll-padding-top: calc(var(--header-h, 60px) + 16px);
+}
+@media (pointer: coarse) {
+  :root { --target-size: 44px; }
+}
 body { font-family: var(--font); background: var(--bg-base); color: var(--text); font-variant-numeric: tabular-nums; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
 body > header { background: var(--bg-panel); border-bottom: 1px solid var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
 .main-left { background: var(--bg-panel); border-right: 1px solid var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .zen-dash-panel, .cbi-section, .panel, .zen-login-card, .zen-updates {
@@ -404,19 +423,26 @@ body > header { background: var(--bg-panel); border-bottom: 1px solid var(--line
 /* Inputs & Buttons */
 input, select, textarea, .cbi-dropdown:not(.btn):not(.cbi-button) {
   background: var(--bg-panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-control);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
 input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
 }
 input:focus, select:focus, textarea:focus {
-  border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); outline: none;
+  border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); outline: 2px solid transparent;
 }
 .btn, .cbi-button, input[type="submit"], input[type="button"] {
   border-radius: var(--radius-control); background: var(--bg-panel); border: 1px solid var(--line); color: var(--text);
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.btn, .cbi-button, input[type="submit"], input[type="button"], .zen-mode-toggle, .zen-appearance-trigger, .zen-seg-btn):active:not(:disabled) {
+    scale: 0.98;
+  }
 }
 .btn:hover:not(:disabled):not(.primary):not(.important):not(.danger),
 .cbi-button:hover:not(:disabled):not(.cbi-button-save):not(.cbi-button-apply):not(.cbi-button-positive):not(.important):not(.cbi-button-negative):not(.cbi-button-remove) {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--text);
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); color: var(--text);
 }
 .cbi-button-save, .cbi-button-apply, .cbi-button-positive, .btn.primary, .zen-login-submit, .zen-traffic-page .important, .cbi-button.important {
   background: var(--accent); color: var(--on-accent); border-color: var(--accent);
@@ -479,7 +505,7 @@ body > header .zen-mode-toggle, .zen-login-topbar .zen-mode-toggle { width: auto
   background: var(--bg-panel); color: var(--text); cursor: pointer; text-align: left;
   transition: border-color .15s, box-shadow .15s, transform .12s;
 }
-.zen-mode-card:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.zen-mode-card:hover { border-color: color-mix(in oklab, var(--accent) 50%, var(--line)); }
 .zen-mode-card[aria-pressed="true"] {
   border-color: var(--accent); background: var(--bg-panel);
   box-shadow: 0 0 0 3px var(--focus-ring);
@@ -488,7 +514,8 @@ body > header .zen-mode-toggle, .zen-login-topbar .zen-mode-toggle { width: auto
 .zen-mode-foot .zen-pref-text { font-size: 12.5px; font-weight: 600; color: var(--text); }
 .zen-mode-check {
   display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%;
-  border: 1.5px solid var(--line-strong); color: transparent; flex: none; transition: all .15s;
+  border: 1.5px solid var(--line-strong); color: transparent; flex: none;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .zen-mode-card[aria-pressed="true"] .zen-mode-check {
   background: var(--accent); border-color: var(--accent); color: #fff;
@@ -539,16 +566,24 @@ body > header .zen-mode-toggle, .zen-login-topbar .zen-mode-toggle { width: auto
 }
 .zen-accent-circles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .zen-accent-circle {
-  display: inline-grid; place-items: center; width: 30px; height: 30px; min-height: 30px; padding: 0;
+  position: relative; display: inline-grid; place-items: center; width: 30px; height: 30px; min-height: 30px; padding: 0;
   border: 2px solid transparent; border-radius: 50%; color: #fff; cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); transition: transform .12s, box-shadow .15s;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12);
+  transition: scale var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
-.zen-accent-circle svg { opacity: 0; transition: opacity .12s; }
+.zen-accent-circle svg { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .zen-accent-circle[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--bg-panel), 0 0 0 4px var(--accent);
 }
 .zen-accent-circle[aria-pressed="true"] svg { opacity: 1; }
-.zen-accent-circle:hover { transform: scale(1.07); }
+@media (prefers-reduced-motion: no-preference) {
+  .zen-accent-circle:hover { scale: 1.08; }
+  .zen-accent-circle:active { scale: 0.94; }
+}
+@media (pointer: coarse) {
+  .zen-accent-circles { gap: 14px; }
+  .zen-accent-circle::after { content: ""; position: absolute; inset: -7px; }
+}
 .zen-pref-choice:focus-visible, .zen-pref-retry:focus-visible, .zen-pref-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .zen-pref-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -558,28 +593,96 @@ body > header .zen-mode-toggle, .zen-login-topbar .zen-mode-toggle { width: auto
 .zen-pref-retry { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-panel); color: var(--text); cursor: pointer; font: inherit; }
 .zen-pref-retry[hidden] { display: none; }
 
+/* Unified Native Dialog Motion, Backdrop & Cardified Frame (Z Design System v2.1) */
+dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer, .zen-ct-dialog, .zen-date-dialog) {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer.rf-device-detail, .zen-ct-dialog) {
+    transform: translateY(10px) scale(0.975);
+  }
+  dialog.zen-device-drawer:not(.rf-device-detail) {
+    transform: translateX(28px);
+  }
+  dialog.zen-date-dialog {
+    transform: translateY(-6px) scale(0.97);
+    transform-origin: top center;
+  }
+}
+dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer, .zen-ct-dialog, .zen-date-dialog)[open]:where(:not([data-closing])) {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer, .zen-ct-dialog, .zen-date-dialog)[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer.rf-device-detail, .zen-ct-dialog)[open]:where(:not([data-closing])) {
+      transform: translateY(10px) scale(0.975);
+    }
+    dialog.zen-device-drawer:not(.rf-device-detail)[open]:where(:not([data-closing])) {
+      transform: translateX(28px);
+    }
+    dialog.zen-date-dialog[open]:where(:not([data-closing])) {
+      transform: translateY(-6px) scale(0.97);
+    }
+  }
+}
+dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer, .zen-ct-dialog)::backdrop {
+  background-color: transparent;
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, -webkit-backdrop-filter, display, overlay;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer, .zen-ct-dialog)[open]:where(:not([data-closing]))::backdrop {
+  background-color: var(--modal-mask);
+}
+@starting-style {
+  dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer, .zen-ct-dialog)[open]:where(:not([data-closing]))::backdrop {
+    background-color: transparent;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+}
+
 /* Cardified Preferences Dialog (Login & Fallback LuCI pages) */
 dialog.zen-preferences-dialog {
-  width: min(860px, calc(100% - 32px)); max-width: 860px; max-height: calc(100dvh - 32px);
-  padding: 0; margin: auto; border: 1px solid var(--line); border-radius: var(--radius-card);
+  width: min(680px, calc(100vw - 32px)); max-width: 680px; max-height: min(88dvh, 740px);
+  padding: 0; margin: auto; border: 1px solid var(--line); border-radius: var(--radius-modal);
   background: var(--bg-panel); color: var(--text); box-shadow: var(--shadow-menu); overflow: hidden;
 }
 dialog.zen-preferences-dialog[open] { display: flex; flex-direction: column; }
-dialog.zen-preferences-dialog::backdrop { background: var(--modal-mask); }
 .zen-dialog-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 16px 22px; border-bottom: 1px solid var(--line); background: var(--bg-panel); flex-shrink: 0;
+  padding: 15px 22px; border-bottom: 1px solid var(--line); background: var(--bg-panel); flex-shrink: 0;
 }
-.zen-dialog-head h4, .zen-dialog-head h3 { margin: 0; padding: 0; border: 0; font-size: 17px; font-weight: 650; color: var(--text); }
-.zen-dialog-body { padding: 18px 22px; overflow: auto; overscroll-behavior: contain; flex: 1; min-height: 0; }
+.zen-dialog-head h4, .zen-dialog-head h3 { margin: 0; padding: 0; border: 0; font-size: 17px; font-weight: 650; letter-spacing: -.015em; color: var(--text); }
+.zen-dialog-body { padding: 18px 22px; overflow: auto; overscroll-behavior: contain; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--text-muted) 42%, transparent) transparent; }
+.zen-secret-masked { -webkit-text-security: disc; text-security: disc; }
 .zen-dialog-actions {
   display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px;
-  padding: 14px 22px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg-panel); flex-shrink: 0;
+  padding: 13px 22px max(13px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg-panel); flex-shrink: 0;
 }
 .zen-dialog-actions .zen-pref-save-note { margin-right: auto; font-size: 12px; }
 .zen-preferences-dialog .zen-preferences { border: 0; padding: 0; box-shadow: none; background: transparent; border-radius: 0; }
-.zen-pref-close { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); font: 22px/1 var(--font); cursor: pointer; }
-.zen-pref-close:hover { background: var(--bg-nested); color: var(--text); }
+.zen-pref-close {
+  position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; min-height: 34px; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--bg-nested); color: var(--text-secondary);
+  font: 19px/1 var(--font); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.zen-pref-close:hover { background: var(--line); color: var(--text); }
+@media (pointer: coarse) {
+  .zen-pref-close::after { content: ""; position: absolute; inset: -5px; }
+}
 
 /* Top Navigation Layout */
 @media (min-width: 769px) {
@@ -606,9 +709,12 @@ dialog.zen-preferences-dialog::backdrop { background: var(--modal-mask); }
   :root[data-layout="top"] .nav > li > a { padding: 8px; min-width: 44px; justify-content: center; }
   :root[data-layout="top"] .nav > li > a .zen-menu-label { display: none; }
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
+  html.zen-console {
+    scroll-padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
   body > header .container { gap: 8px; }
-  .zen-header-actions .zen-mode-toggle, .zen-header-actions .zen-appearance-trigger, .zen-login-topbar .zen-mode-toggle, .zen-login-topbar .zen-appearance-trigger { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .zen-header-actions .zen-mode-toggle, .zen-header-actions .zen-appearance-trigger, .zen-login-topbar .zen-mode-toggle, .zen-login-topbar .zen-appearance-trigger { width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; }
   .zen-mode-label, .zen-appearance-label { display: none; }
   .zen-settings-page > h2 { font-size: 22px; }
   .zen-settings-tabs { gap: 16px; margin-bottom: 18px; }
@@ -616,22 +722,87 @@ dialog.zen-preferences-dialog::backdrop { background: var(--modal-mask); }
   .zen-pref-intro { margin-bottom: 20px; }
   .zen-pref-controls { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .zen-pref-footer { margin-top: 16px; }
-  .zen-pref-mode .zen-pref-choice { min-height: 40px; padding-inline: 5px; }
-  .zen-accent-btn { min-height: 40px; }
+  .zen-pref-mode .zen-pref-choice { min-height: 44px; padding-inline: 6px; }
+  .zen-accent-btn { min-height: 44px; }
   .zen-dash-gauges .zen-dash-card + .zen-dash-card { border-left: 0; border-top: 1px solid var(--line); }
-  input, select, textarea { font-size: 16px; }
-  dialog.zen-preferences-dialog { width: calc(100% - 24px); max-height: calc(100dvh - 24px); }
-  .zen-dialog-head { padding: 14px 16px; }
+  input, select, textarea { font-size: max(16px, 1em); }
+  /* Unified Mobile Bottom Sheet for all Zen modal dialogs */
+  dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer.rf-device-detail, .zen-ct-dialog) {
+    inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%;
+    height: auto; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; border-left: 0; border-right: 0;
+  }
+  dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer.rf-device-detail, .zen-ct-dialog)::before {
+    content: ""; display: block; width: 38px; height: 4px; border-radius: 999px;
+    background: var(--line-strong); margin: 9px auto 2px; flex: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer.rf-device-detail, .zen-ct-dialog) {
+      transform: translateY(36px);
+      transition-duration: var(--dur-slow);
+    }
+    dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer.rf-device-detail, .zen-ct-dialog)[open]:where(:not([data-closing])) {
+      transform: translateY(0);
+    }
+    @starting-style {
+      dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer.rf-device-detail, .zen-ct-dialog)[open]:where(:not([data-closing])) {
+        transform: translateY(36px);
+      }
+    }
+  }
+  .zen-dialog-head { padding: 12px 16px 14px; }
   .zen-dialog-body { padding: 14px 16px; }
   .zen-dialog-actions { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .zen-dialog-actions .cbi-button { min-height: 44px; }
 }
 @media (max-width: 599px) {
   :root { --page-title-size: 22px; --section-title-size: 16px; }
   .zen-pref-skin, .zen-pref-layout { grid-template-columns: minmax(0, 1fr); }
   .zen-accent-btn { min-height: 40px; }
 }
-@media (prefers-reduced-motion: reduce) { .zen-pref-choice { transition: none; } .zen-pref-choice:active { transform: none; } }
-@media (forced-colors: active) { .zen-pref-choice[aria-pressed="true"] { outline: 2px solid Highlight; } }
+/* Native modal scroll containment & accessible skip link */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+.sg-skip:where(:not(:focus-within, :active)) {
+  position: absolute !important; clip-path: inset(50%) !important; overflow: hidden !important;
+  width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
+  border: 0 !important; white-space: nowrap !important;
+}
+.sg-skip:is(:focus, :focus-visible) {
+  position: fixed; top: 12px; left: 16px; z-index: 999;
+  padding: 10px 16px; border-radius: var(--radius-control);
+  background: var(--bg-panel); color: var(--text); border: 1px solid var(--accent);
+  box-shadow: var(--shadow-menu); outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Smooth native <details> disclosure (progressive enhancement via interpolate-size) */
+details::details-content {
+  transition-property: block-size, opacity, content-visibility;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+  overflow: clip;
+}
+details:not([open])::details-content {
+  block-size: 0;
+  opacity: 0;
+}
+details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer, .zen-ct-dialog, .zen-date-dialog),
+  dialog:is(.zen-preferences-dialog, .zen-dash-disk-dialog, .zen-device-drawer, .zen-ct-dialog)::backdrop {
+    transition-duration: 100ms;
+  }
+  details::details-content { transition-duration: 0ms; }
+  .zen-pref-choice:active { transform: none; scale: none; }
+}
+@media (forced-colors: active) {
+  .zen-pref-choice[aria-pressed="true"] { outline: 2px solid Highlight; }
+  :is(input, select, textarea, .zen-picker-trigger, .zen-picker-option, .za-search):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
 
 /* Public header uses the same controls on every native LuCI page. */
 :root body > header { background: var(--bg-panel); border-bottom: 1px solid var(--line); box-shadow: none; }

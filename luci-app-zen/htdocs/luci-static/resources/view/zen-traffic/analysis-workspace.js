@@ -436,7 +436,7 @@ return baseclass.extend({async render(data){
    for(const r of dates){const tot=r.upload+r.download;if(tot>peakTot){peakTot=tot;peakDate=r.date;}}
    const safeMax=Math.max(1,peakTot);
    const list=E('div','za-daily-grid');
-   for(const r of [...dates].reverse()){
+   for(const r of dates.toReversed()){
     const tot=r.upload+r.download;
     const isPeak=dates.length>1&&r.date===peakDate&&tot>0;
     const row=E('button','za-daily-row'+(activeDay===r.date?' is-active':''));row.type='button';

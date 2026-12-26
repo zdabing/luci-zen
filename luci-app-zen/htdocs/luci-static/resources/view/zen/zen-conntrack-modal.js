@@ -147,15 +147,19 @@ function buildDeviceLookup(devices, lanIp, wanIp) {
 
 let currentDialog = null;
 
-function close() {
-	if (currentDialog) {
-		currentDialog.close();
-		currentDialog._cleanup?.();
+function close(immediate) {
+	if (!currentDialog) return;
+	const dialog = currentDialog;
+	if (immediate === true || !window.ZenAppearance?.closeDialog) {
+		dialog.close();
+		dialog._cleanup?.();
+		return;
 	}
+	window.ZenAppearance.closeDialog(dialog);
 }
 
 function open(options = {}) {
-	close();
+	close(true);
 	const trigger = document.activeElement;
 	const maxConnections = Number(options.maxConnections) || (() => {
 		const txt = document.querySelector('#zen-dashboard [data-health="connections"]')?.title || '';
@@ -201,6 +205,7 @@ function open(options = {}) {
 
 	const dialog = el('dialog', 'zen-ct-dialog');
 	dialog.setAttribute('aria-labelledby', 'zen-ct-title');
+	dialog.setAttribute('closedby', 'any');
 
 	/* Header */
 	const head = el('div', 'zen-ct-head');
@@ -327,6 +332,9 @@ function open(options = {}) {
 	searchInput.type = 'search';
 	searchInput.placeholder = '搜索设备名、IP、端口或服务…';
 	searchInput.setAttribute('aria-label', '搜索连接');
+	searchInput.setAttribute('autocorrect', 'off');
+	searchInput.setAttribute('autocapitalize', 'none');
+	searchInput.spellcheck = false;
 	searchInput.addEventListener('input', () => {
 		state.query = searchInput.value.trim().toLowerCase();
 		state.visibleLimit = PAGE_LIMIT;
@@ -337,6 +345,9 @@ function open(options = {}) {
 
 	/* Table */
 	const tableWrap = el('div', 'zen-ct-table-wrap');
+	tableWrap.tabIndex = 0;
+	tableWrap.setAttribute('role', 'region');
+	tableWrap.setAttribute('aria-label', '实时连接列表');
 	const table = el('table', 'zen-ct-table');
 	const thead = el('thead');
 	const headRow = el('tr');
@@ -348,7 +359,9 @@ function open(options = {}) {
 		['超时', 'is-timeout'],
 		['流量', 'is-bytes']
 	]) {
-		headRow.append(el('th', cls, lbl));
+		const th = el('th', cls, lbl);
+		th.scope = 'col';
+		headRow.append(th);
 	}
 	thead.append(headRow);
 	const tbody = el('tbody');
@@ -462,7 +475,7 @@ function open(options = {}) {
 
 		const pct = maxConnections > 0 ? Math.min(100, (total / maxConnections) * 100) : 0;
 		poolKpi.v.textContent = (pct >= 10 ? pct.toFixed(0) : pct.toFixed(1)) + '%';
-		poolFill.style.width = pct.toFixed(1) + '%';
+		poolFill.style.setProperty('--pct', (pct / 100).toFixed(4));
 		poolKpi.sub.textContent = total.toLocaleString() + ' / ' + maxConnections.toLocaleString();
 
 		const sortedDevs = [...perDev.values()].sort((a, b) => {
@@ -607,12 +620,20 @@ function open(options = {}) {
 		if (!state.paused) loadConnections();
 	});
 	refreshBtn.addEventListener('click', () => loadConnections());
-	closeBtn.addEventListener('click', close);
-	dialog.addEventListener('click', ev => {
-		if (ev.target !== dialog) return;
-		const r = dialog.getBoundingClientRect();
-		if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) close();
+	const dismiss = () => close(false);
+	closeBtn.addEventListener('click', dismiss);
+	dialog.addEventListener('cancel', ev => {
+		if (ev.cancelable) { ev.preventDefault(); dismiss(); }
 	});
+	if (!('closedBy' in HTMLDialogElement.prototype)) {
+		const outside = ev => {
+			const r = dialog.getBoundingClientRect();
+			return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+		};
+		let pressedOutside = false;
+		dialog.addEventListener('pointerdown', ev => { pressedOutside = outside(ev); });
+		dialog.addEventListener('pointerup', ev => { if (pressedOutside && outside(ev)) dismiss(); pressedOutside = false; });
+	}
 
 	const timer = setInterval(() => {
 		if (!state.paused && !document.hidden && dialog.isConnected) loadConnections();

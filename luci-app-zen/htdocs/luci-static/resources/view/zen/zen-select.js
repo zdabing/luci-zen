@@ -237,15 +237,23 @@ function enhance(select) {
 		}
 	}
 
-	function close(returnFocus) {
-		pointerInList = false;
-		if (list.hidden) return;
+	function finishClose() {
+		if (!list.hasAttribute('data-closing')) return;
+		list.removeAttribute('data-closing');
 		list.hidden = true;
 		list.classList.remove('flip-up');
+		if (list.parentNode !== wrapper) wrapper.appendChild(list);
+	}
+
+	function close(returnFocus) {
+		pointerInList = false;
+		if (list.hidden || list.hasAttribute('data-closing')) {
+			if (returnFocus && button.isConnected) button.focus({ preventScroll: true });
+			return;
+		}
 		button.setAttribute('aria-expanded', 'false');
 		button.removeAttribute('aria-activedescendant');
 		options.forEach(o => o.classList.remove('is-active'));
-		if (list.parentNode !== wrapper) wrapper.appendChild(list);
 		if (listening) {
 			document.removeEventListener('pointerdown', onOutsidePointer, true);
 			document.removeEventListener('keydown', onKeyCapture, true);
@@ -257,10 +265,21 @@ function enhance(select) {
 			listening = false;
 		}
 		if (returnFocus && button.isConnected) button.focus({ preventScroll: true });
+		list.setAttribute('data-closing', '');
+		const animations = typeof list.getAnimations === 'function' ? list.getAnimations() : [];
+		if (animations.length > 0) {
+			Promise.race([
+				Promise.allSettled(animations.map(a => a.finished)),
+				new Promise(r => setTimeout(r, 200))
+			]).then(finishClose);
+		} else {
+			finishClose();
+		}
 	}
 
 	function open(initialIndex) {
 		if (select.disabled) return;
+		list.removeAttribute('data-closing');
 		rebuild();
 		sync();
 		dialogHost = wrapper.closest('dialog[open]');

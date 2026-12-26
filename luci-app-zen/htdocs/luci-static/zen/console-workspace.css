@@ -9,7 +9,7 @@
   background: var(--bg-panel); border-color: var(--accent); color: var(--accent-strong);
 }
 :root.zen-console header .zen-settings-link { display: none; }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   :root body > header .zen-header-actions :is(.zen-mode-toggle, .zen-settings-link, .zen-appearance-trigger) {
     width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center;
   }
@@ -38,7 +38,7 @@
 }
 .zen-console .cbi-button.important, .zen-console .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .zen-console .cbi-button:hover:not(:disabled):not(.important):not(.cbi-button-negative):not(.cbi-button-remove) {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent-strong);
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); color: var(--accent-strong);
 }
 .zen-console .cbi-button.important:hover:not(:disabled), .zen-console .btn.primary:hover:not(:disabled) {
   background: var(--accent-press); border-color: var(--accent-press); color: var(--on-accent);
@@ -89,7 +89,7 @@
 .zen-p2p-settings-adv { border-top: 1px solid var(--line); padding-top: 6px; }
 .zen-p2p-settings-adv > summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; min-height: 32px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
 .zen-p2p-settings-adv > summary::-webkit-details-marker { display: none; }
-.zen-p2p-settings-adv > summary::after { content: ""; width: 7px; height: 7px; margin-inline-end: 4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
+.zen-p2p-settings-adv > summary::after { content: ""; width: 7px; height: 7px; margin-inline-end: 4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-fast, 150ms) var(--ease-out, ease-out); }
 .zen-p2p-settings-adv[open] > summary::after { transform: rotate(45deg); }
 .zen-p2p-settings-adv > summary:hover { color: var(--accent-strong); }
 .zen-p2p-adv-body { display: grid; gap: 10px; padding-top: 8px; }
@@ -119,8 +119,8 @@
 .zen-console #zen-notifications h3 { font-size: 13.5px; line-height: 1.4; font-weight: 650; margin: 0 0 8px; padding: 0; border: 0; }
 .zen-console .zc-master { padding: 8px 14px !important; }
 .zc-master .zen-notify-toggle { display: flex; flex-direction: row-reverse; justify-content: space-between; margin: 0; font-size: 13.5px; font-weight: 600; min-height: 26px; }
-.zen-console .zen-notify-toggle input { appearance: none; -webkit-appearance: none; width: 40px !important; height: 22px; min-height: 0; min-width: 40px; padding: 0; border: 0; background: var(--switch-off); border-radius: 999px; position: relative; cursor: pointer; box-shadow: none; flex: none; transition: background .15s; }
-.zen-notify-toggle input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+.zen-console .zen-notify-toggle input { appearance: none; -webkit-appearance: none; width: 40px !important; height: 22px; min-height: 0; min-width: 40px; padding: 0; border: 0; background: var(--switch-off); border-radius: 999px; position: relative; cursor: pointer; box-shadow: none; flex: none; transition: background-color var(--dur-fast, 150ms) var(--ease-out, ease-out); }
+.zen-notify-toggle input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: transform var(--dur-base, 220ms) var(--ease-out, ease-out); transition-timing-function: linear(0, 0.45 16%, 0.92 38%, 1.03 58%, 1.01 78%, 1); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
 .zen-console .zen-notify-toggle input:checked { background: var(--accent); }
 .zen-notify-toggle input:checked::after { transform: translateX(18px); }
 .zc-form-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 10px; margin: 6px 0; max-width: none; font-size: 13px; }
@@ -194,7 +194,7 @@
 .zen-diag-status-bar {
   padding: 10px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 550; line-height: 1.5;
 }
-.zen-diag-status-bar.is-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 22%, transparent); }
+.zen-diag-status-bar.is-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in oklab, var(--ok) 22%, transparent); }
 .zen-diag-status-bar.is-warn { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line); }
 .zen-diag-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .zen-diag-chip {
@@ -264,7 +264,7 @@
 }
 .zen-console #za-workspace .za-clear-dev-btn {
   min-height: 30px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  border: 1px solid color-mix(in oklab, var(--accent) 26%, var(--line));
   background: var(--accent-soft); color: var(--accent-strong); cursor: pointer;
 }
 .zen-console #za-workspace .za-clear-dev-btn:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
@@ -328,9 +328,19 @@
   font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .zen-console #za-workspace .za-workspace-tab[aria-selected="true"] .za-tab-count {
-  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-strong);
+  background: color-mix(in oklab, var(--accent) 16%, transparent); color: var(--accent-strong);
 }
-.zen-console .za-tab-panel { display: grid; gap: 14px; min-width: 0; }
+.zen-console .za-tab-panel {
+  display: grid; gap: 14px; min-width: 0;
+  opacity: 1;
+  transition: opacity var(--dur-fast, 150ms) var(--ease-out, ease-out), transform var(--dur-fast, 150ms) var(--ease-out, ease-out);
+}
+@starting-style {
+  .zen-console .za-tab-panel { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .zen-console .za-tab-panel { transform: translateY(4px); }
+  }
+}
 .zen-console .za-tab-panel[hidden] { display: none !important; }
 
 /* Tab 1: Overview Primary Trend Card + 50/50 Top 5 Grid */
@@ -440,7 +450,7 @@
   border-radius: 12px; background: var(--bg-micro); color: var(--text); text-align: left; cursor: pointer;
   transition: border-color .15s, background-color .15s;
 }
-.zen-console #za-workspace .za-daily-row:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--bg-panel); }
+.zen-console #za-workspace .za-daily-row:hover { border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); background: var(--bg-panel); }
 .zen-console #za-workspace .za-daily-row.is-active { border-color: var(--accent); background: var(--accent-soft); }
 .zen-console .za-daily-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
 .zen-console .za-daily-date { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; font-size: 12.5px; }
@@ -513,7 +523,7 @@
 .zen-console .za-rate-svg { display: block; width: 100%; height: 235px; overflow: visible; color: var(--text-secondary); }
 .zen-console .za-rate-svg text { font-size: 10px; fill: currentColor; }
 .zen-console .za-rate-svg .za-grid { stroke: var(--line); stroke-dasharray: 3 4; }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .zen-console .main-right { padding: 12px 12px 18px; }
   .zc-app-nav { margin: 0 -12px 14px; padding: 0 12px; gap: 6px; min-height: 44px; }
   .zc-app-nav a { min-height: 44px; font-size: 13px; padding: 9px 12px; }
@@ -528,94 +538,94 @@
   .zen-console #zen-notifications .cbi-section { padding: 13px; border-radius: var(--radius-micro); }
   .zen-console #zen-notifications h3 { font-size: 14px; margin-bottom: 10px; }
   .zen-console .zc-form-row { grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 10px 0; font-size: 13px; }
-  .zen-console #zen-notifications :is(input:not([type="checkbox"]), select) { height: 42px; min-height: 42px; font-size: 15px; }
-  .zc-reveal { top: 4px; min-height: 34px; }
+  .zen-console #zen-notifications :is(input:not([type="checkbox"]), select) { height: 44px; min-height: 44px; font-size: max(16px, 1em); }
+  .zc-reveal { top: 4px; min-height: 36px; }
   .zc-channel-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
-  .zc-channel-actions button { width: 100%; min-height: 42px; }
-  .zen-console #zen-notifications .zc-card-head .cbi-button { min-height: 40px; }
+  .zc-channel-actions button { width: 100%; min-height: 44px; }
+  .zen-console #zen-notifications .zc-card-head .cbi-button { min-height: 44px; }
   .zen-console .zen-notify-rule { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .zen-console .zen-notify-rule .zen-notify-device { grid-column: 1 / -1; }
-  .zen-console .zen-notify-rule .zen-notify-toggle { grid-column: 1 / -1; flex-wrap: nowrap; gap: 8px; min-height: 30px; }
-  .zen-console .zen-notify-rule > button { min-height: 42px; justify-self: stretch; grid-column: 2; }
-  .zen-console .zen-notify-rule .zen-notify-amount input { font-size: 15px; }
-  .zen-console #zen-notifications .zen-notify-rule .zen-picker-trigger { min-height: 40px; height: 40px; }
-  .zen-console #zen-notifications .zen-notify-amount input { min-height: 40px; height: 40px; }
+  .zen-console .zen-notify-rule .zen-notify-toggle { grid-column: 1 / -1; flex-wrap: nowrap; gap: 8px; min-height: 34px; }
+  .zen-console .zen-notify-rule > button { min-height: 44px; justify-self: stretch; grid-column: 2; }
+  .zen-console .zen-notify-rule .zen-notify-amount input { font-size: max(16px, 1em); }
+  .zen-console #zen-notifications .zen-notify-rule .zen-picker-trigger { min-height: 44px; height: 44px; }
+  .zen-console #zen-notifications .zen-notify-amount input { min-height: 44px; height: 44px; }
   .zen-console #zen-notifications .zc-daily { display: block; padding: 13px; }
   .zen-console #zen-notifications .zc-daily h3 { margin-bottom: 10px; }
   .zen-console #zen-notifications .zc-daily-row { align-items: flex-start; flex-direction: column; gap: 10px; justify-content: flex-start; }
   .zc-time-field { display: grid; grid-template-columns: 1fr 1fr; width: 100%; font-size: 13px; }
-  .zen-console #zen-notifications .zc-time-field input { width: 100%; min-height: 40px; height: 40px; }
+  .zen-console #zen-notifications .zc-time-field input { width: 100%; min-height: 44px; height: 44px; }
   .zc-savebar { bottom: 8px; padding: 10px 12px; gap: 8px; }
   .zc-save-actions { gap: 6px; }
-  .zc-save-actions .cbi-button { padding: 8px 12px; min-height: 42px; font-size: 12px; }
+  .zc-save-actions .cbi-button { padding: 8px 12px; min-height: 44px; font-size: 12.5px; }
   .zc-save-state { font-size: 12px; }
   .zc-save-feedback { max-width: 45%; }
   .zen-console #zen-settings .zen-version-grid { grid-template-columns: minmax(0, 1fr); }
   .zen-console #zen-settings .zen-mode-preview-grid { gap: 8px; }
   .zen-console #zen-settings .zen-mode-card { padding: 8px; gap: 6px; }
   .zen-console #zen-settings .zen-mini-win { height: 50px; }
-  .zen-console #zen-settings .zen-mode-foot .zen-pref-text { font-size: 11.5px; }
+  .zen-console #zen-settings .zen-mode-foot .zen-pref-text { font-size: 12px; }
   .zen-console #zen-settings .zen-pref-row-card { padding: 12px 13px; }
   .zen-console #zen-settings .zen-pref-seg { width: 100%; }
-  .zen-console #zen-settings .zen-seg-btn { min-height: 36px; padding: 6px 10px; font-size: 12px; }
+  .zen-console #zen-settings .zen-seg-btn { min-height: 42px; padding: 6px 10px; font-size: 12.5px; }
   :root.zen-console #zen-settings .zen-preferences { padding: 0; }
-  .zen-console #zen-settings .zen-pref-choice:not(.zen-accent-circle):not(.zen-mode-card) { min-height: 40px; padding: 6px 10px; font-size: 12.5px; }
+  .zen-console #zen-settings .zen-pref-choice:not(.zen-accent-circle):not(.zen-mode-card) { min-height: 42px; padding: 6px 10px; font-size: 12.5px; }
   :root.zen-console #zen-settings #zen-updates { padding: 14px; border-radius: var(--radius-card); }
   .zen-console #zen-updates .zen-update-heading { flex-wrap: wrap; }
   .zen-console #zen-updates .zen-update-heading h2 { font-size: 15px; }
-  .zen-console #zen-updates .zen-update-actions .btn { min-height: 40px; padding: 6px 12px; }
+  .zen-console #zen-updates .zen-update-actions .btn { min-height: 44px; padding: 6px 12px; }
   .zen-console .za-panel, .zen-console .za-detail, .zen-console .za-ov-card { padding: 16px; border-radius: var(--radius-card); }
   .zen-console .za-page-header { flex-wrap: wrap; gap: 8px; margin: 0; }
   .zen-console .za-page-h1 { font-size: 20px; }
   .zen-console .za-filter-controls { width: 100%; margin-left: 0; gap: 8px; }
   .zen-console #za-workspace .zu-periods { display: flex; width: 100%; }
-  .zen-console #za-workspace .zu-periods button { flex: 1; padding: 8px 6px; min-height: 40px; }
+  .zen-console #za-workspace .zu-periods button { flex: 1; padding: 8px 6px; min-height: 42px; }
   .zen-console #za-workspace .zen-app-filter { display: flex; flex-wrap: wrap; width: 100%; order: 0; }
-  .zen-console #za-workspace .zen-app-filter > button { flex: 1 1 auto; min-height: 40px; padding: 6px 10px; font-size: 12px; }
+  .zen-console #za-workspace .zen-app-filter > button { flex: 1 1 auto; min-height: 42px; padding: 6px 10px; font-size: 12px; }
   .zen-console .za-date-stepper { width: 100%; justify-content: space-between; }
-  .zen-console .za-stepper-btn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
+  .zen-console .za-stepper-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
   .zen-console .za-date-range { flex: 1; justify-content: center; flex-wrap: wrap; gap: 4px; }
   .zen-console .za-kpi-4col { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .zen-console .za-kpi-val { font-size: 20px; }
   .zen-console .za-global-device { width: 100%; max-width: none; }
   .zen-console .za-workspace-tabs { width: 100%; }
-  .zen-console #za-workspace .za-workspace-tab { flex: 1 0 auto; justify-content: center; padding: 6px 10px; font-size: 12.5px; }
+  .zen-console #za-workspace .za-workspace-tab { flex: 1 0 auto; justify-content: center; min-height: 42px; padding: 6px 10px; font-size: 12.5px; }
   .zen-console .za-chart { height: 185px; }
   .zen-console #za-workspace .za-trend-hourly-wrap .zen-timeline-chart { height: 180px; }
   .zen-console .za-rate-svg { height: 195px; }
-  .zen-console #za-workspace .za-device-row { min-height: 52px; }
+  .zen-console #za-workspace .za-device-row { min-height: 54px; }
   .zen-console #za-workspace .za-device-row, .zen-console .za-device-table-head {
-    grid-template-columns: minmax(76px, 1.35fr) minmax(46px, .7fr) minmax(46px, .7fr) minmax(46px, .7fr) minmax(52px, .8fr) 8px; gap: 4px;
+    grid-template-columns: minmax(84px, 1.35fr) minmax(48px, .7fr) minmax(48px, .7fr) minmax(48px, .7fr) minmax(54px, .8fr) 10px; gap: 4px;
   }
   .zen-console .za-device-table-head > span:nth-child(3),
   .zen-console #za-workspace .za-device-row > span:nth-child(3) { display: none; }
   .zen-console .za-daily-grid { grid-template-columns: minmax(0, 1fr); max-height: 280px; }
-  .zen-console .za-device-name { gap: 4px; }
-  .zen-console .za-device-name strong { font-size: 11px; }
-  .zen-console .za-device-name small { font-size: 9px; }
-  .zen-console .za-device-amount { font-size: 10px; }
-  .zen-console .za-swatch { width: 5px; height: 5px; }
+  .zen-console .za-device-name { gap: 5px; }
+  .zen-console .za-device-name strong { font-size: 12px; }
+  .zen-console .za-device-name small { font-size: 11px; }
+  .zen-console .za-device-amount { font-size: 11px; }
+  .zen-console .za-swatch { width: 6px; height: 6px; }
   .zen-console .za-table-tools { gap: 6px; }
-  .zen-console #za-workspace .za-table-tools .zen-picker { flex: 0 0 112px; }
-  .zen-console #za-workspace .za-table-tools .zen-picker-trigger { min-height: 40px; height: 40px; }
-  .zen-console #za-workspace .za-search { min-height: 40px; font-size: 14px; }
-  .zen-console .za-date-range .zen-date-trigger { min-height: 40px; padding: 6px 8px; gap: 5px; font-size: 11px; }
-  .zen-console .za-date-range .zen-date-trigger svg { width: 14px; height: 14px; }
-  .zen-console #za-workspace .za-rate-head .zu-periods button { min-height: 40px; }
-  .zen-console #za-workspace .za-text-button { min-height: 40px; }
+  .zen-console #za-workspace .za-table-tools .zen-picker { flex: 0 0 116px; }
+  .zen-console #za-workspace .za-table-tools .zen-picker-trigger { min-height: 44px; height: 44px; }
+  .zen-console #za-workspace .za-search { min-height: 44px; font-size: max(16px, 1em); }
+  .zen-console .za-date-range .zen-date-trigger { min-height: 44px; padding: 6px 8px; gap: 5px; font-size: 12px; }
+  .zen-console .za-date-range .zen-date-trigger svg { width: 15px; height: 15px; }
+  .zen-console #za-workspace .za-rate-head .zu-periods button { min-height: 42px; }
+  .zen-console #za-workspace .za-text-button { min-height: 44px; }
   .zen-console .zen-app-tail-btn,
-  .zen-console .zen-app-compact-toggle { min-height: 40px !important; }
+  .zen-console .zen-app-compact-toggle { min-height: 44px !important; }
   .zen-console .zen-domain-search,
-  .zen-console .zen-domain-toolbar .cbi-button { min-height: 40px !important; }
+  .zen-console .zen-domain-toolbar .cbi-button { min-height: 44px !important; }
   .zen-console .zen-domain-subs { padding-left: 14px; }
 }
 @media (max-width: 599px) {
   .zc-app-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px 12px; overflow-x: visible; }
   .zc-app-nav a { justify-content: center; text-align: center; padding: 8px 6px; min-height: 44px; font-size: 12px; }
   .zen-console .za-metric-row strong { font-size: 14px; }
-  .zen-console .za-device-name small { font-size: 9px; }
-  .zen-console .za-device-name strong { font-size: 11px; }
-  .zen-console .za-device-amount { font-size: 10px; }
+  .zen-console .za-device-name small { font-size: 11px; }
+  .zen-console .za-device-name strong { font-size: 12px; }
+  .zen-console .za-device-amount { font-size: 11px; }
   .zen-console #za-workspace .za-hourly-device .zen-picker-trigger { min-height: 44px; height: 44px; font-size: 13px; }
 }
 
@@ -698,7 +708,7 @@
 :root.zen-console .rf-pill-icon { width: 13px; height: 13px; color: var(--text-secondary); flex: none; }
 :root.zen-console .rf-pill-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--ok); }
 :root.zen-console .rf-home-pill.is-ok { color: var(--ok); }
-:root.zen-console .rf-home-pill.is-warn { color: var(--warn); background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 30%, var(--line)); }
+:root.zen-console .rf-home-pill.is-warn { color: var(--warn); background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 30%, var(--line)); }
 :root.zen-console .rf-home-pill.is-warn .rf-pill-dot { background: var(--warn); }
 :root.zen-console .rf-home-pill.is-error { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-line); }
 :root.zen-console .rf-home-pill.is-error .rf-pill-dot { background: var(--danger); }
@@ -706,8 +716,8 @@
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
   padding: 8px 14px; border-radius: 11px;
-  background: color-mix(in srgb, var(--ok) 11%, var(--bg-panel));
-  border: 1px solid color-mix(in srgb, var(--ok) 26%, var(--line));
+  background: color-mix(in oklab, var(--ok) 11%, var(--bg-panel));
+  border: 1px solid color-mix(in oklab, var(--ok) 26%, var(--line));
   font-size: 12.5px; font-weight: 550; color: var(--text);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip.is-down {
@@ -723,14 +733,14 @@
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip.is-down .rf-strip-wan { color: var(--danger); }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-dot {
   width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); flex: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ok) 22%, transparent); flex: none;
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip.is-down .rf-strip-dot {
   background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-icon { width: 13px; height: 13px; color: var(--text-secondary); flex: none; }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-sep {
-  width: 1px; height: 12px; background: color-mix(in srgb, var(--text-muted) 30%, transparent); flex: none;
+  width: 1px; height: 12px; background: color-mix(in oklab, var(--text-muted) 30%, transparent); flex: none;
 }
 
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip {
@@ -744,7 +754,7 @@
   transition: border-color .15s, transform .15s;
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip a.rf-kpi-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-card .k {
   display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 550;
@@ -855,7 +865,7 @@
 /* Row 2 Right: Clean Flat Internet Info Card */
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-wan-pill {
   display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
-  background: var(--ok-soft); border: 1px solid color-mix(in srgb, var(--ok) 24%, transparent);
+  background: var(--ok-soft); border: 1px solid color-mix(in oklab, var(--ok) 24%, transparent);
   margin-left: auto; font-size: 11.5px; font-weight: 600; color: var(--ok);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-wan-pill.is-down {
@@ -870,7 +880,7 @@
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-row {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0;
-  padding: 6.5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  padding: 6.5px 0; border-bottom: 1px solid color-mix(in oklab, var(--line) 65%, transparent);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-row:last-child { border-bottom: 0; padding-bottom: 0; }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kv-key {
@@ -946,7 +956,9 @@
   display: block; width: 100%; height: 6px; border-radius: 999px; background: var(--progress-track); overflow: hidden;
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill {
-  display: block; height: 100%; border-radius: 999px; transition: width .25s ease;
+  display: block; width: 100%; height: 100%; border-radius: 999px;
+  transform: scaleX(var(--pct, 0)); transform-origin: left center;
+  transition: transform var(--dur-base, 220ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill.is-accent { background: var(--accent); }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-hbar-fill.is-dl { background: var(--dl); }
@@ -984,22 +996,22 @@
   width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--text-muted);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-ok {
-  background: color-mix(in srgb, var(--ok) 11%, var(--bg-panel));
-  border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
+  background: color-mix(in oklab, var(--ok) 11%, var(--bg-panel));
+  border-color: color-mix(in oklab, var(--ok) 32%, var(--line));
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-ok .rf-accel-label {
-  color: color-mix(in srgb, var(--ok) 72%, var(--text-secondary));
+  color: color-mix(in oklab, var(--ok) 72%, var(--text-secondary));
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-ok .rf-accel-val { color: var(--ok); }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-ok .rf-accel-dot {
-  background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent);
+  background: var(--ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ok) 20%, transparent);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-warn {
-  background: color-mix(in srgb, var(--warn) 12%, var(--bg-panel));
-  border-color: color-mix(in srgb, var(--warn) 36%, var(--line));
+  background: color-mix(in oklab, var(--warn) 12%, var(--bg-panel));
+  border-color: color-mix(in oklab, var(--warn) 36%, var(--line));
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-warn .rf-accel-label {
-  color: color-mix(in srgb, var(--warn) 72%, var(--text-secondary));
+  color: color-mix(in oklab, var(--warn) 72%, var(--text-secondary));
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-warn .rf-accel-val { color: var(--warn); }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill.is-warn .rf-accel-dot { background: var(--warn); }
@@ -1031,18 +1043,18 @@
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-card {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   padding: 12px 8px; border-radius: 12px; background: var(--bg-nested);
-  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); text-align: center;
+  border: 1px solid color-mix(in oklab, var(--line) 75%, transparent); text-align: center;
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-card.is-up {
-  background: color-mix(in srgb, var(--ok) 4%, var(--bg-panel));
-  border-color: color-mix(in srgb, var(--ok) 24%, var(--line));
+  background: color-mix(in oklab, var(--ok) 4%, var(--bg-panel));
+  border-color: color-mix(in oklab, var(--ok) 24%, var(--line));
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-box {
   position: relative; display: grid; place-items: center; width: 44px; height: 44px;
   border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg-panel); color: var(--text-muted);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-card.is-up .rf-port-box {
-  border-color: color-mix(in srgb, var(--ok) 55%, var(--line));
+  border-color: color-mix(in oklab, var(--ok) 55%, var(--line));
   background: var(--ok-soft); color: var(--ok);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-port-box svg { width: 20px; height: 20px; }
@@ -1110,7 +1122,7 @@
   background: transparent; box-shadow: none; opacity: 1; transition: background-color .14s;
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-dash-dev-row:last-child { border-bottom: 0; }
-:root.zen-console #zen-dashboard[data-home-layout="split"] .zen-dash-dev-row:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); border-radius: 10px !important; }
+:root.zen-console #zen-dashboard[data-home-layout="split"] .zen-dash-dev-row:hover { background: color-mix(in oklab, var(--accent) 4%, transparent); border-radius: 10px !important; }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-dash-dev-row .zen-dash-dev-chev {
   display: inline-grid; place-items: center; justify-self: end;
   width: 28px; height: 28px; border-radius: 8px;
@@ -1150,13 +1162,13 @@
   font-size: 11.5px; font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-pill.is-wifi5 {
-  background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in oklab, var(--accent) 22%, transparent);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-pill.is-wired {
-  background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 22%, transparent);
+  background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in oklab, var(--ok) 22%, transparent);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-pill.is-wifi2 {
-  background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 24%, transparent);
+  background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in oklab, var(--warn) 24%, transparent);
 }
 :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-conn-pill.is-offline {
   background: var(--bg-nested); color: var(--text-muted); border: 1px solid var(--line);
@@ -1221,11 +1233,11 @@
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-device-total::before { content: '总用量'; color: var(--text-muted); font-weight: 400; margin-right: 2px; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-device-speeds::before { content: '实时'; color: var(--text-muted); margin-right: 2px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   :root.zen-console .rf-home-header { margin: 0 0 2px; gap: 8px; }
   :root.zen-console .rf-home-h1 { font-size: 20px; }
   :root.zen-console .rf-home-subtitle { display: none; }
-  :root.zen-console .rf-home-pill { min-height: 28px; padding: 4px 10px; font-size: 11px; }
+  :root.zen-console .rf-home-pill { min-height: 30px; padding: 4px 10px; font-size: 11.5px; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-status-strip { gap: 6px 10px; font-size: 12px; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip { gap: 10px; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-kpi-strip .rf-kpi-card { padding: 13px 14px; min-height: 86px; }
@@ -1237,9 +1249,11 @@
   :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-device-toolbar { width: 100%; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-dev-quick-pills { width: 100%; margin-right: 0; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-search-wrap { width: 100%; flex: 1 1 100%; max-width: none; }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-device-toolbar .rf-search-wrap input { width: 100%; flex: 1 1 100%; max-width: none; height: 42px; min-height: 42px; font-size: 14px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-device-toolbar .rf-search-wrap input { width: 100%; flex: 1 1 100%; max-width: none; height: 44px; min-height: 44px; font-size: max(16px, 1em); }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-device-toolbar .zen-picker { flex: 1 1 0; min-width: 0; }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-device-toolbar .zen-picker-trigger { height: 42px; min-height: 42px; font-size: 13px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .zen-device-toolbar .zen-picker-trigger { height: 44px; min-height: 44px; font-size: 13.5px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-copy { position: relative; min-height: 32px; padding: 3px 10px; font-size: 12px; }
+  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-copy::after { content: ""; position: absolute; inset: -6px; }
 }
 @media (max-width: 599px) {
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-strip-sep { display: none; }
@@ -1247,7 +1261,6 @@
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-pill { padding: 8px; }
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-val { font-size: 11.5px; }
-  :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-copy { min-height: 28px; padding: 2px 9px; font-size: 11.5px; }
 }
 @media (max-width: 420px) {
   :root.zen-console #zen-dashboard[data-home-layout="split"] .rf-accel-grid { grid-template-columns: minmax(0, 1fr); }
@@ -1264,15 +1277,16 @@
 
 /* Mobile iOS Frosted Bottom Tab Bar */
 .zen-mobile-tabbar { display: none; }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .zen-console .zc-app-nav { display: none; }
   .zen-console .main-right {
-    padding: 12px 14px calc(82px + env(safe-area-inset-bottom));
+    padding: 12px 14px calc(82px + env(safe-area-inset-bottom, 0px));
   }
   .zen-mobile-tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    min-height: 58px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    min-height: 58px;
+    padding: 6px max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
     border-top: 1px solid var(--line);
     background: var(--bg-glass, var(--bg-panel));
     backdrop-filter: saturate(180%) blur(20px);
@@ -1282,12 +1296,14 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 3px; min-height: 44px; border-radius: 10px;
     color: var(--text-secondary); font-size: 11px; font-weight: 550; text-decoration: none;
-    transition: color .15s, background-color .15s;
+    transition: color var(--dur-fast, 150ms) var(--ease-out, ease-out), background-color var(--dur-fast, 150ms) var(--ease-out, ease-out), scale var(--dur-fast, 150ms) var(--ease-out, ease-out);
   }
   .zen-mobile-tabbar a svg { width: 20px; height: 20px; }
   .zen-mobile-tabbar a[aria-current="page"] { color: var(--accent); font-weight: 650; }
   .zen-mobile-tabbar a:active { background: var(--accent-soft); }
-
+  @media (prefers-reduced-motion: no-preference) {
+    .zen-mobile-tabbar a:active { scale: 0.96; }
+  }
 }
 
 /* Apple System Settings 2-Column Shell */
@@ -1319,7 +1335,7 @@
 .zen-settings-nav-icon.is-orange { background: #fff0de; color: #e38a20; }
 .zen-settings-nav-icon.is-teal { background: #e2f4f8; color: #0d9488; }
 :root[data-theme="dark"] .zen-settings-nav-icon {
-  background: color-mix(in srgb, currentColor 18%, transparent);
+  background: color-mix(in oklab, currentColor 18%, transparent);
 }
 .zen-settings-stage {
   min-width: 0; padding: 20px 22px;
@@ -1330,6 +1346,14 @@
   grid-column: auto !important; grid-row: auto !important;
   padding: 0 !important; border: 0 !important; border-radius: 0 !important;
   background: transparent !important; box-shadow: none !important;
+  opacity: 1;
+  transition: opacity var(--dur-fast, 150ms) var(--ease-out, ease-out), transform var(--dur-fast, 150ms) var(--ease-out, ease-out);
+}
+@starting-style {
+  .zen-settings-stage .zen-settings-panel { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .zen-settings-stage .zen-settings-panel { transform: translateY(4px); }
+  }
 }
 .zen-settings-stage .zen-settings-panel[hidden] { display: none !important; }
 .zen-settings-stage .zen-settings-section-title { font-size: 18px; margin-bottom: 14px; }
@@ -1353,7 +1377,7 @@
   background: var(--bg-panel); box-shadow: var(--shadow-card);
 }
 .zen-diag-banner[hidden] { display: none !important; }
-.zen-diag-banner.is-warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 28%, var(--line)); }
+.zen-diag-banner.is-warn { background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 28%, var(--line)); }
 .zen-diag-banner.is-error { background: var(--danger-soft); border-color: var(--danger-line); }
 .zen-diag-icon {
   display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px;
@@ -1368,12 +1392,15 @@
 .zen-diag-body p { margin: 3px 0 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; }
 .zen-diag-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .zen-diag-dismiss {
-  display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0;
   border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary);
   font-size: 20px; line-height: 1; cursor: pointer;
 }
+@media (pointer: coarse) {
+  .zen-diag-dismiss::after { content: ""; position: absolute; inset: -6px; }
+}
 .zen-diag-dismiss:hover { background: rgba(0, 0, 0, 0.06); color: var(--text); }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .zen-diag-banner { flex-wrap: wrap; padding: 14px 16px; gap: 10px 12px; }
   .zen-diag-actions { width: 100%; justify-content: flex-end; }
 }
@@ -1386,7 +1413,10 @@
 .zen-skeleton-group { display: grid; gap: 12px; padding: 8px 0; }
 .zen-skeleton {
   border-radius: var(--radius-micro); background: var(--bg-nested);
-  animation: zen-shimmer 1.4s ease-in-out infinite;
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zen-skeleton { animation: zen-shimmer 1.4s ease-in-out infinite; }
 }
 .zen-skeleton-line { height: 16px; border-radius: 8px; }
 .zen-skeleton-line.is-md { width: 38%; }
@@ -1418,7 +1448,7 @@
 /* Device Drawer Footer Dual Action Group */
 .rf-detail-footer-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rf-device-detail .zen-drawer-footer button[data-ct-btn] {
-  background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); color: var(--accent-strong); font-weight: 600;
+  background: var(--accent-soft); border-color: color-mix(in oklab, var(--accent) 28%, var(--line)); color: var(--accent-strong); font-weight: 600;
 }
 .rf-device-detail .zen-drawer-footer button[data-ct-btn]:hover {
   background: var(--accent); border-color: var(--accent); color: var(--on-accent);
@@ -1429,17 +1459,14 @@
  * ========================================================================== */
 dialog.zen-ct-dialog {
   position: fixed; inset: 0; margin: auto; padding: 0;
-  width: min(980px, calc(100vw - 28px)); max-width: calc(100vw - 28px);
+  width: min(980px, calc(100vw - 32px)); max-width: calc(100vw - 32px);
   height: min(88dvh, 760px); max-height: min(90dvh, 780px);
-  border: 1px solid var(--line); border-radius: 22px;
+  border: 1px solid var(--line); border-radius: var(--radius-modal, 22px);
   background: var(--bg-panel); color: var(--text); box-shadow: var(--shadow-menu);
   font-family: var(--font); overflow: hidden;
 }
 dialog.zen-ct-dialog[open] {
-  display: flex; flex-direction: column; animation: zen-modal-in .18s ease-out;
-}
-dialog.zen-ct-dialog::backdrop {
-  background: var(--modal-mask); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: flex; flex-direction: column;
 }
 dialog.zen-ct-dialog * { box-sizing: border-box; }
 dialog.zen-ct-dialog [hidden] { display: none !important; }
@@ -1463,13 +1490,16 @@ dialog.zen-ct-dialog .zen-ct-ctrl-btn {
 }
 dialog.zen-ct-dialog .zen-ct-ctrl-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
 dialog.zen-ct-dialog .zen-ct-ctrl-btn.is-paused {
-  background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 36%, var(--line)); color: var(--warn);
+  background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 36%, var(--line)); color: var(--warn);
 }
 .zen-ct-btn-icon { width: 13px; height: 13px; flex: none; }
 dialog.zen-ct-dialog .zen-ct-close {
-  width: 32px; height: 32px; min-height: 32px; padding: 0; margin: 0; border-radius: 50%;
+  position: relative; width: 34px; height: 34px; min-height: 34px; padding: 0; margin: 0; border-radius: 50%;
   background: var(--bg-nested); border: 1px solid var(--line); color: var(--text-secondary);
-  font-size: 18px; line-height: 1; display: inline-grid; place-items: center; cursor: pointer;
+  font-size: 19px; line-height: 1; display: inline-grid; place-items: center; cursor: pointer;
+}
+@media (pointer: coarse) {
+  dialog.zen-ct-dialog .zen-ct-close::after { content: ""; position: absolute; inset: -5px; }
 }
 dialog.zen-ct-dialog .zen-ct-close:hover { background: var(--line); color: var(--text); }
 
@@ -1496,7 +1526,11 @@ dialog.zen-ct-dialog .zen-ct-close:hover { background: var(--line); color: var(-
 .zen-ct-pool-track {
   display: block; width: 100%; height: 4px; border-radius: 999px; background: var(--progress-track); overflow: hidden; margin: 2px 0;
 }
-.zen-ct-pool-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
+.zen-ct-pool-fill {
+  display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--accent);
+  transform: scaleX(var(--pct, 0)); transform-origin: left center;
+  transition: transform var(--dur-base, 220ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
 
 .zen-ct-dev-section { display: grid; gap: 6px; flex: none; min-width: 0; }
 .zen-ct-dev-caption { font-size: 11.5px; font-weight: 550; color: var(--text-secondary); }
@@ -1508,7 +1542,7 @@ dialog.zen-ct-dialog .zen-ct-dev-chip {
   border: 1px solid var(--line); border-radius: 11px; background: var(--bg-panel); color: var(--text);
   text-align: left; font: inherit; cursor: pointer; box-shadow: none;
 }
-dialog.zen-ct-dialog .zen-ct-dev-chip:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+dialog.zen-ct-dialog .zen-ct-dev-chip:hover { border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); }
 dialog.zen-ct-dialog .zen-ct-dev-chip.is-active {
   border-color: var(--accent); background: var(--accent-soft);
 }
@@ -1533,7 +1567,8 @@ dialog.zen-ct-dialog .zen-ct-search {
 }
 
 .zen-ct-table-wrap {
-  flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 13px; background: var(--bg-panel);
+  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 13px; background: var(--bg-panel);
+  scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--text-muted) 42%, transparent) transparent;
 }
 dialog.zen-ct-dialog table.zen-ct-table {
   width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; margin: 0;
@@ -1550,11 +1585,11 @@ dialog.zen-ct-dialog .zen-ct-table th.is-state { width: 92px; }
 dialog.zen-ct-dialog .zen-ct-table th.is-timeout { width: 74px; text-align: right; }
 dialog.zen-ct-dialog .zen-ct-table th.is-bytes { width: 92px; text-align: right; }
 dialog.zen-ct-dialog .zen-ct-table tbody td {
-  padding: 8px 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  padding: 8px 12px; border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
   vertical-align: middle; min-width: 0;
 }
 dialog.zen-ct-dialog .zen-ct-table tbody tr:last-child td { border-bottom: 0; }
-dialog.zen-ct-dialog .zen-ct-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+dialog.zen-ct-dialog .zen-ct-table tbody tr:hover { background: color-mix(in oklab, var(--accent) 4%, transparent); }
 .zen-ct-proto {
   display: inline-flex; align-items: center; justify-content: center; padding: 2px 7px; border-radius: 6px;
   font-size: 11px; font-weight: 700; letter-spacing: .02em; font-family: var(--mono);
@@ -1596,21 +1631,21 @@ dialog.zen-ct-dialog .zen-ct-more-btn {
 .zen-ct-raw-link { font-weight: 600; color: var(--accent-strong); text-decoration: none; }
 .zen-ct-raw-link:hover { text-decoration: underline; }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   dialog.zen-ct-dialog {
     inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%; height: 92dvh; max-height: 92dvh;
-    border-radius: 20px 20px 0 0; border-bottom: 0;
+    border-radius: 22px 22px 0 0; border-bottom: 0; border-left: 0; border-right: 0;
   }
-  .zen-ct-head { padding: 12px 16px; flex-wrap: wrap; gap: 8px 10px; }
+  .zen-ct-head { padding: 10px 16px 12px; flex-wrap: wrap; gap: 8px 10px; }
   .zen-ct-head-title h2 { font-size: 15.5px; }
   .zen-ct-head-actions { margin-left: auto; }
-  dialog.zen-ct-dialog .zen-ct-ctrl-btn { min-height: 28px; height: 28px; padding: 0 9px; font-size: 11.5px; }
+  dialog.zen-ct-dialog .zen-ct-ctrl-btn { min-height: 36px; height: 36px; padding: 0 11px; font-size: 12px; }
   .zen-ct-body { padding: 12px 16px 10px; gap: 10px; }
   .zen-ct-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .zen-ct-kpi { padding: 9px 11px; }
   .zen-ct-kpi-v { font-size: 18px; }
   .zen-ct-search-wrap { flex: 1 1 100%; min-width: 0; }
-  dialog.zen-ct-dialog .zen-ct-search { min-height: 38px; height: 38px; font-size: 14px; }
+  dialog.zen-ct-dialog .zen-ct-search { min-height: 44px; height: 44px; font-size: max(16px, 1em); }
   dialog.zen-ct-dialog table.zen-ct-table { min-width: 540px; }
   dialog.zen-ct-dialog .zen-ct-table th.is-timeout,
   dialog.zen-ct-dialog .zen-ct-table td.is-timeout { display: none; }

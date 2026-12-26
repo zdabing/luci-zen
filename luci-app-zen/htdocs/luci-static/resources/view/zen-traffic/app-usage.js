@@ -733,7 +733,7 @@ return baseclass.extend({
 				const ul = Math.max(0, Number(item.upload) || 0);
 				const total = dl + ul;
 				const pct = Math.max(2, Math.min(100, (total / maxTotal) * 100)).toFixed(1) + '%';
-				const subs = Array.isArray(item.subs) ? [...item.subs].sort((a, b) => ((Number(b.download) || 0) + (Number(b.upload) || 0)) - ((Number(a.download) || 0) + (Number(a.upload) || 0))) : [];
+				const subs = Array.isArray(item.subs) ? item.subs.toSorted((a, b) => ((Number(b.download) || 0) + (Number(b.upload) || 0)) - ((Number(a.download) || 0) + (Number(a.upload) || 0))) : [];
 				const hasSubs = subs.length > 0;
 				const expanded = hasSubs && st.expanded.has(item.domain);
 

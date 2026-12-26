@@ -690,7 +690,7 @@ return baseclass.extend({
 				const pctText = g?.querySelector('text.pct')?.textContent?.trim() || '—';
 				const pctNum = Math.min(100, Math.max(0, parseFloat(pctText) || 0));
 				target.val.textContent = pctText;
-				target.fill.style.width = pctNum + '%';
+				target.fill.style.setProperty('--pct', (pctNum / 100).toFixed(4));
 				const valTxt = g?.querySelector('.zen-dash-value')?.textContent?.trim();
 				const subTxt = g?.querySelector('.zen-dash-sub')?.textContent?.trim();
 				if (usePairMeta && valTxt && valTxt !== fmt.MISSING) {
@@ -715,7 +715,7 @@ return baseclass.extend({
 			tempBar.val.textContent = tempTxt.replace(/\s+/g, '');
 			if (tempStrong?.title) tempBar.row.title = tempStrong.title;
 			const tempNum = parseFloat(tempTxt);
-			tempBar.fill.style.width = (Number.isFinite(tempNum) ? Math.min(100, Math.max(0, tempNum)) : 0) + '%';
+			tempBar.fill.style.setProperty('--pct', ((Number.isFinite(tempNum) ? Math.min(100, Math.max(0, tempNum)) : 0) / 100).toFixed(4));
 			if (!Number.isFinite(tempNum)) {
 				tempBadge.textContent = '未知';
 				tempBadge.className = 'rf-meta-badge is-muted';

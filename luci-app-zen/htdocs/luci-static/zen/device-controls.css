@@ -1,19 +1,16 @@
-/* Device management centered 2-column modal (Z Design System v2.0.0). */
+/* Device management centered 2-column modal (Z Design System v2.1). */
 :root.zen-console dialog.zen-device-drawer.rf-device-detail,
 dialog.zen-device-drawer.rf-device-detail {
   position: fixed; inset: 0; margin: auto; padding: 0;
   width: min(800px, calc(100vw - 32px)); max-width: calc(100vw - 32px);
   height: fit-content; max-height: min(88dvh, 760px); border: 1px solid var(--line);
-  border-radius: 22px; background: var(--bg-panel); box-shadow: var(--shadow-menu);
+  border-radius: var(--radius-modal, 22px); background: var(--bg-panel); box-shadow: var(--shadow-menu);
+  overflow: hidden;
 }
 :root.zen-console dialog.zen-device-drawer.rf-device-detail[open],
 dialog.zen-device-drawer.rf-device-detail[open] {
-  display: flex; flex-direction: column; animation: zen-modal-in .18s ease-out;
+  display: flex; flex-direction: column;
 }
-@media (prefers-reduced-motion: reduce) {
-  dialog.zen-device-drawer.rf-device-detail[open] { animation: none; }
-}
-@keyframes zen-modal-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
 .rf-device-detail .zen-drawer-eyebrow { display: none; }
 .rf-device-detail .zen-drawer-heading {
   position: relative; z-index: 6; overflow: visible;
@@ -25,7 +22,7 @@ dialog.zen-device-drawer.rf-device-detail[open] {
 .rf-detail-avatar {
   flex: none; width: 42px; height: 42px; border-radius: 12px;
   display: inline-grid; place-items: center;
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--line));
 }
 .rf-detail-avatar .zen-dash-ov-dot { display: none; }
 .rf-device-detail .zen-drawer-heading h2 { font-size: 18px; font-weight: 650; line-height: 1.25; margin: 0; }
@@ -50,21 +47,17 @@ dialog.zen-device-drawer.rf-device-detail[open] {
 }
 .rf-status-badge .rf-status-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; box-sizing: border-box; }
 .rf-status-badge.is-online {
-  color: #15803d; font-weight: 600;
-  background: color-mix(in srgb, #22c55e 14%, var(--bg-panel));
-  border: 1px solid color-mix(in srgb, #22c55e 45%, transparent);
+  color: var(--ok); font-weight: 600;
+  background: var(--ok-soft);
+  border: 1px solid color-mix(in oklab, var(--ok) 32%, transparent);
 }
-.rf-status-badge.is-online .rf-status-dot { background: #16a34a; }
+.rf-status-badge.is-online .rf-status-dot { background: var(--ok); }
 .rf-status-badge.is-offline {
-  color: #475569; font-weight: 500;
-  background: color-mix(in srgb, #64748b 12%, var(--bg-panel));
-  border: 1px solid color-mix(in srgb, #64748b 38%, transparent);
+  color: var(--text-secondary); font-weight: 500;
+  background: var(--bg-nested);
+  border: 1px solid var(--line);
 }
-.rf-status-badge.is-offline .rf-status-dot { border: 1.5px solid #475569; background: transparent; }
-:root[data-theme="dark"] .rf-status-badge.is-online { color: #4ade80; }
-:root[data-theme="dark"] .rf-status-badge.is-online .rf-status-dot { background: #4ade80; }
-:root[data-theme="dark"] .rf-status-badge.is-offline { color: var(--text-secondary); }
-:root[data-theme="dark"] .rf-status-badge.is-offline .rf-status-dot { border-color: var(--text-secondary); }
+.rf-status-badge.is-offline .rf-status-dot { border: 1.5px solid var(--text-secondary); background: transparent; }
 .rf-detail-actions {
   display: inline-flex; align-items: center; gap: 0; flex-shrink: 0;
   border: 1px solid var(--line); border-radius: 10px; background: var(--bg-panel); overflow: visible;
@@ -195,32 +188,27 @@ dialog.zen-device-drawer.rf-device-detail[open] {
   border: 1px solid var(--line); background: var(--bg-panel); color: var(--text); border-radius: var(--radius-control);
 }
 .rf-device-detail [hidden] { display: none !important; }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   :root.zen-console dialog.zen-device-drawer.rf-device-detail,
   dialog.zen-device-drawer.rf-device-detail {
     inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%;
-    height: auto; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0;
-  }
-  :root.zen-console dialog.zen-device-drawer.rf-device-detail::before,
-  dialog.zen-device-drawer.rf-device-detail::before {
-    content: ""; display: block; width: 38px; height: 4px; border-radius: 999px;
-    background: var(--line-strong); margin: 8px auto 0; flex: none;
+    height: auto; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; border-left: 0; border-right: 0;
   }
   .rf-detail-columns { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .rf-device-detail .zen-drawer-heading { flex-wrap: wrap; align-items: flex-start; padding: 14px 16px 12px; gap: 8px; }
+  .rf-device-detail .zen-drawer-heading { flex-wrap: wrap; align-items: flex-start; padding: 12px 16px; gap: 8px; }
   .rf-device-detail .zen-drawer-heading > div:first-child { order: 1; flex: 1; min-width: 0; }
   .rf-device-detail .zen-drawer-close { order: 2; }
   .rf-detail-actions { order: 3; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 4px; border: 0; background: transparent; overflow: visible; }
-  .rf-detail-actions button { min-height: 40px; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg-panel); }
+  .rf-detail-actions button { min-height: 44px; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg-panel); }
   .rf-detail-actions .rf-act-label { display: inline; }
   .rf-detail-actions button[data-tip]::before,
   .rf-detail-actions button[data-tip]::after,
   .rf-device-detail .zen-drawer-close[data-tip]::before,
   .rf-device-detail .zen-drawer-close[data-tip]::after { display: none; }
   .rf-device-detail .zen-drawer-body { padding: 12px 16px 16px; }
-  .rf-detail-form-actions button { min-height: 40px; }
+  .rf-detail-form-actions button { min-height: 44px; }
   .rf-device-detail .zen-drawer-footer { padding: 10px 16px max(10px, env(safe-area-inset-bottom)); }
-  .rf-device-detail .zen-drawer-footer button { min-height: 40px; }
+  .rf-device-detail .zen-drawer-footer button { min-height: 44px; }
   .rf-detail-total { font-size: 18px; }
   .rf-detail-rate-table strong { font-size: 13px; }
   .rf-detail-usage-directions { font-size: 11px; flex-wrap: wrap; gap: 2px 8px; }
@@ -252,7 +240,7 @@ dialog.zen-device-drawer.rf-device-detail[open] {
 .zen-p2p-seg-bar.is-loading > button { opacity: .65; transition: none; }
 .zen-p2p-seg-bar > button[aria-pressed="true"] {
   background: var(--accent); color: var(--on-accent); font-weight: 600;
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 1px 4px color-mix(in oklab, var(--accent) 28%, transparent);
 }
 .zen-p2p-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .zen-p2p-stats.zen-p2p-stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -270,7 +258,7 @@ dialog.zen-device-drawer.rf-device-detail[open] {
 .zen-p2p-controls summary::-webkit-details-marker { display: none; }
 .zen-p2p-controls summary:hover { color: var(--accent-strong); }
 .zen-p2p-controls summary:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; border-radius: 4px; }
-.zen-p2p-controls summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-inline-end: 4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
+.zen-p2p-controls summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-inline-end: 4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-fast, 150ms) var(--ease-out, ease-out); }
 .zen-p2p-controls details[open] > summary::after { transform: rotate(45deg); }
 .zen-p2p-settings { margin-top: 6px; }
 .zen-p2p-settings > summary { min-height: 34px; padding: 4px 0; border-bottom: 1px solid var(--line); }

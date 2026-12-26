@@ -254,13 +254,56 @@
 		}
 		forms.add(form); sync(); return form;
 	}
+	let supportsDisplayTransition;
+	function canTransitionDisplay() {
+		if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+		if (!window.CSS || !CSS.supports || !CSS.supports('transition-behavior', 'allow-discrete') || !document.body) return false;
+		const probe = document.createElement('div');
+		probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+		document.body.appendChild(probe);
+		getComputedStyle(probe).display;
+		probe.style.display = 'none';
+		supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+		probe.remove();
+		return supportsDisplayTransition;
+	}
+	function supportsTopLayerExit() {
+		return !!(window.CSS && CSS.supports && CSS.supports('overlay', 'auto') && canTransitionDisplay());
+	}
+	async function closeDialog(dialog, options) {
+		if (!dialog || !dialog.open) return;
+		const immediate = !!(options && options.immediate);
+		const persistent = !!(options && options.persistent);
+		if (immediate) {
+			dialog.removeAttribute('data-closing');
+			dialog.close();
+			return;
+		}
+		if (dialog.hasAttribute('data-closing')) return;
+		if (persistent && supportsTopLayerExit()) {
+			dialog.close();
+			return;
+		}
+		dialog.setAttribute('data-closing', '');
+		const animations = typeof dialog.getAnimations === 'function' ? dialog.getAnimations({ subtree: true }) : [];
+		if (animations.length > 0) {
+			await Promise.race([
+				Promise.allSettled(animations.map(a => a.finished)),
+				new Promise(r => setTimeout(r, 420))
+			]);
+		}
+		if (!dialog.hasAttribute('data-closing')) return;
+		dialog.removeAttribute('data-closing');
+		if (dialog.open) dialog.close();
+	}
 	function open(trigger) {
 		if (!modal) {
-			modal = node('dialog', 'zen-preferences-dialog'); modal.id = 'zen-appearance-dialog'; modal.setAttribute('aria-labelledby', 'zen-appearance-dialog-title');
+			modal = node('dialog', 'zen-preferences-dialog'); modal.id = 'zen-appearance-dialog'; modal.setAttribute('aria-labelledby', 'zen-appearance-dialog-title'); modal.setAttribute('closedby', 'any');
+			const closeModal = () => closeDialog(modal, { persistent: true });
 			const head = node('div', 'zen-dialog-head');
 			const title = node('h4', '', 'Theme settings'); title.id = 'zen-appearance-dialog-title';
 			const close = node('button', 'zen-pref-close', '×'); close.type = 'button'; close.setAttribute('aria-label', tr('Close'));
-			close.addEventListener('click', () => modal.close());
+			close.addEventListener('click', closeModal);
 			head.append(title, close);
 			const body = node('div', 'zen-dialog-body');
 			body.append(render({ inDialog: true }));
@@ -268,21 +311,29 @@
 			const note = node('p', 'zen-pref-save-note'); note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite');
 			const retryButton = node('button', 'zen-pref-retry', 'Retry saving'); retryButton.type = 'button'; retryButton.addEventListener('click', retry);
 			const doneButton = node('button', 'cbi-button cbi-button-positive zen-dialog-done', 'Close'); doneButton.type = 'button';
-			doneButton.addEventListener('click', () => modal.close());
+			doneButton.addEventListener('click', closeModal);
 			actions.append(note, retryButton, doneButton);
 			modal.append(head, body, actions);
 			document.body.appendChild(modal);
-			modal.addEventListener('close', () => { if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true }); });
-			modal.addEventListener('click', event => {
-				if (event.target !== modal) return;
-				const r = modal.getBoundingClientRect();
-				if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) modal.close();
+			modal.addEventListener('cancel', event => {
+				if (event.cancelable) { event.preventDefault(); closeModal(); }
 			});
+			modal.addEventListener('close', () => { if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true }); });
+			if (!('closedBy' in HTMLDialogElement.prototype)) {
+				const outside = event => {
+					const r = modal.getBoundingClientRect();
+					return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+				};
+				let pressedOutside = false;
+				modal.addEventListener('pointerdown', event => { pressedOutside = outside(event); });
+				modal.addEventListener('pointerup', event => { if (pressedOutside && outside(event)) closeModal(); pressedOutside = false; });
+			}
 			sync();
 		}
+		modal.removeAttribute('data-closing');
 		if (!modal.open) { returnFocus = trigger || document.activeElement; modal.showModal(); }
 	}
-	window.ZenAppearance = Object.freeze({ set, connect, retry, failSave, flush, status, open, render, get: () => ({ ...state, theme: root.dataset.theme }) });
+	window.ZenAppearance = Object.freeze({ set, connect, retry, failSave, flush, status, open, render, closeDialog, canTransitionDisplay, get: () => ({ ...state, theme: root.dataset.theme }) });
 	apply();
 	document.addEventListener('DOMContentLoaded', sync);
 	document.addEventListener('click', event => {

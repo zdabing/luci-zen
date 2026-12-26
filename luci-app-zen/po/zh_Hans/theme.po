@@ -1316,3 +1316,9 @@ msgstr "域名解析失败，保留上次的放行地址。"
 
 msgid "Domain resolution timed out. The previous exceptions are kept."
 msgstr "域名解析超时，保留上次的放行地址。"
+
+msgid "Skip to main content"
+msgstr "跳转到主要内容"
+
+msgid "Main navigation"
+msgstr "主导航"
